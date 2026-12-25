@@ -1,5 +1,8 @@
-/* جوجل — service worker: the whole app is one page, so cache the shell and serve it offline */
-const VERSION = 'joojle-v27-pwa-1';
+/* جوجل — service worker
+   The whole app is one page. Cache it so it opens with no connection,
+   but always try the network first for the page itself so a new version
+   lands as soon as he opens it while online. */
+const VERSION = 'joojle-v27-pwa-2';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -24,19 +27,29 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put('./index.html', copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match('./index.html', { ignoreSearch: true })
+          .then((hit) => hit || caches.match('./')))
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      if (hit) return hit;
-      return fetch(req).then((res) => {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(req, copy));
-        }
-        return res;
-      }).catch(() => {
-        if (req.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
-        throw new Error('offline and not cached');
-      });
-    })
+    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+      if (res && res.ok && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+      }
+      return res;
+    }))
   );
 });
