@@ -167,6 +167,48 @@
   .tag.b{background:#EEF0F6;color:#3D4C77}
   .tag.e{background:#FBEFEF;color:#8A3B3B}
   .tag.d{background:#FBF5E6;color:#7A6118}
+/* ===== v28: per-item margin ===== */
+.mgn-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:9px 12px;border:1px solid #E3E8DF;background:#F4F8F5;border-radius:10px;font-size:13px}
+.mgn-line .k{color:#74827A}
+.mgn-line b{font-size:16px;color:#0B7A4B}
+.mgn-line .pct{color:#74827A;font-size:12px}
+.mgn-line.neg{border-color:#F3D6D2;background:#FDF4F3}
+.mgn-line.neg b{color:#B42318}
+.mgn-line.zero b{color:#8A968F}
+td.mgn{white-space:nowrap;line-height:1.3}
+td.mgn .m{display:block;font-weight:600;color:#0B7A4B}
+td.mgn .pc{display:block;font-size:11px;color:#84948C}
+td.mgn.neg .m{color:#B42318}
+td.mgn.zero .m{color:#9AA69F}
+th.th-mgn{white-space:nowrap}
+.mgn-note{margin:8px 2px 0;padding:8px 12px;border-radius:10px;background:#FFF8E6;border:1px solid #F0E3BC;color:#7A6420;font-size:12.5px;line-height:1.5}
+.mgn-note:empty{display:none}
+.mgn-total{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px;padding:10px 14px;border:1px dashed #D9E2DB;background:#F4F8F5;border-radius:10px;font-size:13px}
+.mgn-total>span{color:#74827A}
+.mgn-total>span em{display:block;font-style:normal;font-size:11px;color:#9AA69F;margin-top:3px}
+.mgn-total b{font-size:15px;color:#0B7A4B;white-space:nowrap}
+.mgn-total .mgn-sub{display:block;width:100%;font-size:11px;color:#9AA69F}
+.mgn-total.warn{border-color:#F0E3BC;background:#FFF8E6}
+.mgn-total.warn b{color:#8A6D1F}
+.mgn-total.neg{border-color:#F3D6D2;background:#FDF4F3}
+.mgn-total.neg b{color:#B42318}
+.mgn-total.zero b{color:#8A968F}
+td .ln-mgn{display:block;font-size:11px;color:#0B7A4B;font-weight:600;margin-top:2px}
+td .ln-mgn.none{color:#9AA69F;font-weight:400}
+td .ln-mgn.neg{color:#B42318}
+.mgn-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 6px}
+.mgn-b{padding:9px 14px;border-radius:10px;border:1px solid #DCE4DD;background:#fff;color:#33453C;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.mgn-b.on{background:#0B3D2E;border-color:#0B3D2E;color:#fff}
+.mgn-sp{flex:1;min-width:6px}
+.mgn-nav{width:40px;height:40px;border-radius:10px;border:1px solid #DCE4DD;background:#fff;color:#0B3D2E;font-size:20px;line-height:1;cursor:pointer;font-family:inherit}
+.mgn-nav:disabled{opacity:.35}
+.mgn-label{font-size:14.5px;font-weight:700;color:#0B3D2E;margin:4px 0 10px}
+.mgn-jump{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12.5px;color:#74827A}
+.mgn-jump input{flex:1;min-width:0;padding:9px 10px;border:1px solid #DCE4DD;border-radius:10px;font-size:13px;font-family:inherit}
+#mgn-rep h2 em{font-style:normal;font-size:11px;color:#9AA69F;font-weight:400}
+/* cost and profit never go on paper or into a shared copy */
+@media print{
+  .mgn-line, td.mgn, .mgn-note, .mgn-total, .ln-mgn, #f_mgn, #mgn-live, #pm-mgn, #mgn-rep{display:none !important}
 </style>
 </head>
 <body>
@@ -5415,6 +5457,401 @@ window.v27={open:openEditor,img:function(v,style){
   return invImage(v);
 },text:textMsg,dmy:dmy,stock:stockApply,wa:waNum,cust:custNum};
 })();
+</script>
+
+<script>
+/* ===== v28: per-item margin + honest profit ===== */
+(function(){
+  var DASH='—';
+
+  function r2(x){ return Math.round((+x||0)*100)/100; }
+  function mn(x){ return r2(x).toLocaleString('en-US'); }
+  function pfmt(p){ return String(Math.round(p*10)/10); }
+
+  /* margin from buy + sell only. either one missing/zero -> null (dash) */
+  function M(buy, sell){
+    buy=+buy||0; sell=+sell||0;
+    if(!(buy>0) || !(sell>0)) return null;
+    var a=r2(sell-buy);
+    return {a:a, p:r2(a/buy*100)};
+  }
+  function txt(m){
+    if(!m) return {v:DASH, p:'', cls:'zero'};
+    var sign = m.a>0 ? '+' : (m.a<0 ? '−' : '');
+    return {v: sign+mn(Math.abs(m.a))+' ج', p: pfmt(m.p)+'% على الشراء', cls: m.a<0 ? 'neg' : (m.a===0 ? 'zero' : '')};
+  }
+
+  /* ---------- live line under the price fields ---------- */
+  function makeLine(id){
+    var d=document.createElement('div');
+    d.className='mgn-line'; d.id=id;
+    var k=document.createElement('span'); k.className='k'; k.textContent='المكسب';
+    var b=document.createElement('b'); b.textContent=DASH;
+    var p=document.createElement('span'); p.className='pct';
+    d.appendChild(k); d.appendChild(b); d.appendChild(p);
+    return d;
+  }
+  function setLine(el, buy, sell){
+    var t=txt(M(buy,sell));
+    el.className='mgn-line '+(t.cls||'');
+    el.querySelector('b').textContent=t.v;
+    el.querySelector('.pct').textContent=t.p;
+  }
+  function ensureClassic(){
+    var el=document.getElementById('mgn-live');
+    if(el) return el;
+    var s=document.getElementById('i_sell');
+    if(!s) return null;
+    var row=(s.closest && s.closest('.row3')) || s.parentNode.parentNode;
+    if(!row || !row.parentNode) return null;
+    el=makeLine('mgn-live');
+    row.parentNode.insertBefore(el, row.nextSibling);
+    return el;
+  }
+  function updClassic(){
+    var el=ensureClassic(); if(!el) return;
+    var b=document.getElementById('i_buy'), s=document.getElementById('i_sell');
+    setLine(el, b?b.value:0, s?s.value:0);
+  }
+  function ensurePm(){
+    var el=document.getElementById('pm-mgn');
+    if(el) return el;
+    var w=document.getElementById('pmWrap'); if(!w) return null;
+    var f=w.querySelector('.pks-f'); if(!f) return null;
+    el=makeLine('pm-mgn');
+    f.parentNode.insertBefore(el, f.nextSibling);
+    return el;
+  }
+  function updPm(){
+    var el=ensurePm(); if(!el) return;
+    var b=document.getElementById('pm-buy'), s=document.getElementById('pm-sell');
+    setLine(el, b?b.value:0, s?s.value:0);
+  }
+
+  /* ---------- column in the inventory list ---------- */
+  function ensureHeader(){
+    var ths=document.querySelectorAll('#tab-inv thead th');
+    if(!ths.length) return;
+    if(document.querySelector('#tab-inv thead th.th-mgn')) return;
+    for(var i=0;i<ths.length;i++){
+      if(ths[i].textContent.trim()==='جملة'){
+        var th=document.createElement('th');
+        th.className='th-mgn'; th.textContent='المكسب';
+        ths[i].parentNode.insertBefore(th, ths[i].nextSibling);
+        return;
+      }
+    }
+  }
+  function parseNum(s){
+    var t=String(s==null?'':s).replace(/[^0-9.\-]/g,'');
+    return t===''?null:(+t||0);
+  }
+  function decorate(){
+    try{ ensureHeader(); }catch(e){}
+    var body=document.getElementById('inv-body'); if(!body) return;
+    var rows=body.rows || body.querySelectorAll('tr');
+    for(var i=0;i<rows.length;i++){
+      var tr=rows[i];
+      if(!tr || tr.getAttribute('data-mgn')) continue;
+      var tds=tr.children;
+      if(!tds || tds.length<10) continue;
+      var buy=parseNum(tds[3].textContent);
+      var sell=parseNum(tds[4].textContent);
+      var t=txt(M(buy,sell));
+      var td=document.createElement('td');
+      td.className='mgn '+(t.cls||'');
+      var m=document.createElement('span'); m.className='m'; m.textContent=t.v;
+      var p=document.createElement('span'); p.className='pc'; p.textContent=t.p?pfmt(M(buy,sell).p)+'%':'';
+      td.appendChild(m); td.appendChild(p);
+      tr.insertBefore(td, tds[7]);
+      tr.setAttribute('data-mgn','1');
+    }
+  }
+
+  /* ---------- profit that never counts revenue as profit ---------- */
+  function itemCost(name){
+    var it=null;
+    try{ it=findItem(name); }catch(e){}
+    if(!it) return null;
+    var b=+it.buy||0;
+    return b>0?b:null;
+  }
+  /* returns {v: known profit or null, partial: true when some cost was missing} */
+  function rowProfit(x){
+    var d=String(x.desc||'');
+    if(d.indexOf('فاتورة ')===0){
+      var arr=window.invoices||[], inv=null;
+      for(var i=0;i<arr.length;i++){
+        if(('فاتورة '+(arr[i].no||'')+' - '+(arr[i].cust||''))===d){ inv=arr[i]; break; }
+      }
+      if(!inv) return {v:null, partial:true};
+      var tot=0, known=false, miss=false;
+      (inv.lines||[]).forEach(function(l){
+        var c=itemCost(l.name);
+        if(c===null){ miss=true; return; }
+        known=true; tot+=r2((+l.qty||0)*((+l.price||0)-c));
+      });
+      return {v: known?r2(tot):null, partial:miss};
+    }
+    var c2=itemCost(d);
+    if(c2===null) return {v:null, partial:true};
+    return {v: r2((+x.qty||0)*((+x.price||0)-c2)), partial:false};
+  }
+
+  window.fillProfit=function(){
+    var el=document.getElementById('rep-profit-day'); if(!el) return;
+    var t=today(), m=t.slice(0,7);
+    function calc(f){
+      var s=0,c=0,p=0,miss=0;
+      (window.db||[]).forEach(function(x){
+        if(x.type!=='sale') return;
+        if(!f(x)) return;
+        var amt=+x.amt||0; s+=amt;
+        var pr=rowProfit(x);
+        if(pr.v===null){ miss++; return; }
+        p+=pr.v; c+=(amt-pr.v);
+        if(pr.partial) miss++;
+      });
+      return {s:r2(s), c:r2(c), p:r2(p), miss:miss};
+    }
+    var d=calc(function(x){ return x.date===t; });
+    var mo=calc(function(x){ return (x.date||'').slice(0,7)===m; });
+    el.innerHTML=stat('مبيعات',d.s,IC.sale)+stat('تكلفة البضاعة',d.c,IC.buy)+stat('المكسب',d.p,IC.net);
+    var el2=document.getElementById('rep-profit-month');
+    if(el2) el2.innerHTML=stat('مبيعات',mo.s,IC.sale)+stat('تكلفة البضاعة',mo.c,IC.buy)+stat('المكسب',mo.p,IC.net);
+    note(el, d); note(el2, mo);
+  };
+  function note(grid, d){
+    if(!grid) return;
+    var id='mgn-note-'+grid.id;
+    var old=document.getElementById(id);
+    if(!d.miss){ if(old && old.parentNode) old.parentNode.removeChild(old); return; }
+    var n=old;
+    if(!n){
+      n=document.createElement('div'); n.id=id; n.className='mgn-note';
+      grid.parentNode.insertBefore(n, grid.nextSibling);
+    }
+    n.textContent='فيه '+d.miss+' بيعة من غير سعر شراء مسجل للصنف، فمش داخلة في حساب المكسب. اكتب سعر الشراء للصنف والمكسب هيبان كامل.';
+  }
+
+
+  /* ---------- profit on the invoice being built (screen only) ---------- */
+  function invCalc(){
+    var known=0, cost=0, tot=0, miss=0, lines=[];
+    (window.fLines||[]).forEach(function(l){
+      var q=+l.qty||0, p=+l.price||0;
+      var row={v:null, partial:false};
+      if(l.name && q>0){
+        var it=null;
+        try{ it=findItem(l.name); }catch(e){}
+        var b=it?(+it.buy||0):0;
+        tot+=q*p;
+        if(b>0){ row.v=r2(q*(p-b)); known+=row.v; cost+=q*b; }
+        else { row.partial=true; miss++; }
+      }
+      lines.push(row);
+    });
+    return {p:r2(known), cost:r2(cost), tot:r2(tot), miss:miss, lines:lines};
+  }
+  function paintInvoice(){
+    var body=document.getElementById('f_lines');
+    if(!body) return;
+    var c=invCalc();
+    var rows=body.children;
+    for(var i=0;i<rows.length;i++){
+      var tr=rows[i];
+      var cell=tr.children[3];
+      if(!cell) continue;
+      var sp=cell.querySelector('.ln-mgn');
+      if(!sp){ sp=document.createElement('span'); sp.className='ln-mgn'; cell.appendChild(sp); }
+      var r=c.lines[i]||{v:null};
+      if(r.v===null){ sp.textContent=DASH; sp.className='ln-mgn none'; }
+      else { sp.textContent=(r.v>0?'+':'')+mn(r.v)+' ج'; sp.className='ln-mgn'+(r.v<0?' neg':''); }
+    }
+    var host=document.getElementById('f_total');
+    if(!host) return;
+    var tr2=host.closest('.total-row');
+    var box=document.getElementById('f_mgn');
+    if(!box && tr2 && tr2.parentNode){
+      box=document.createElement('div');
+      box.id='f_mgn'; box.className='mgn-total';
+      box.innerHTML='<span>المكسب المتوقع <em>لك فقط — مش بيظهر في الفاتورة</em></span><b>'+DASH+'</b>';
+      tr2.parentNode.insertBefore(box, tr2.nextSibling);
+    }
+    if(!box) return;
+    var bEl=box.querySelector('b');
+    var noteEl=box.querySelector('.mgn-sub');
+    if(!noteEl){ noteEl=document.createElement('span'); noteEl.className='mgn-sub'; box.appendChild(noteEl); }
+    if(c.tot<=0){ bEl.textContent=DASH; box.className='mgn-total zero'; }
+    else if(c.miss>0 && c.p===0){ bEl.textContent=DASH; box.className='mgn-total warn'; }
+    else if(c.miss>0){ bEl.textContent=(c.p>0?'+':'')+mn(c.p)+' ج'; box.className='mgn-total warn'; }
+    else {
+      var pct=c.cost>0?r2(c.p/c.cost*100):null;
+      bEl.textContent=(c.p>0?'+':'')+mn(c.p)+' ج'+(pct!==null?(' · '+pfmt(pct)+'%'):'');
+      box.className='mgn-total'+(c.p<0?' neg':'');
+    }
+    noteEl.textContent = c.miss>0 ? ('· '+c.miss+' بند من غير سعر شراء، محسبناهوش') : '';
+  }
+
+
+  /* ---------- profit for any day or month ---------- */
+  var MO=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  var WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  var RST={mode:'d', anchor:null};
+  function tstr(){ try{ return today(); }catch(e){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); } }
+  function pdate(s){ var p=String(s||'').split('-'); return new Date(+p[0], (+p[1]||1)-1, +p[2]||1); }
+  function dstr(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+  function label(){
+    if(RST.mode==='m'){ var p=RST.anchor.split('-'); return MO[(+p[1]||1)-1]+' '+p[0]; }
+    var d=pdate(RST.anchor); return WD[d.getDay()]+' '+d.getDate()+' '+MO[d.getMonth()]+' '+d.getFullYear();
+  }
+  function inPeriod(x){
+    var dt=String(x.date||'');
+    if(RST.mode==='m') return dt.slice(0,7)===RST.anchor.slice(0,7);
+    return dt===RST.anchor;
+  }
+  function periodCalc(){
+    var s=0,c=0,p=0,miss=0,n=0;
+    (window.db||[]).forEach(function(x){
+      if(x.type!=='sale') return;
+      if(!inPeriod(x)) return;
+      n++;
+      var amt=+x.amt||0; s+=amt;
+      var pr=rowProfit(x);
+      if(pr.v===null){ miss++; return; }
+      p+=pr.v; c+=(amt-pr.v);
+      if(pr.partial) miss++;
+    });
+    return {s:r2(s), c:r2(c), p:r2(p), miss:miss, n:n};
+  }
+  function renderPeriod(){
+    var cards=document.getElementById('mgn-cards'); if(!cards) return;
+    var d=periodCalc();
+    cards.innerHTML=stat('مبيعات',d.s,IC.sale)+stat('تكلفة البضاعة',d.c,IC.buy)+stat('المكسب',d.p,IC.net);
+    var lb=document.getElementById('mgn-label'); if(lb) lb.textContent=label();
+    var nt=document.getElementById('mgn-note2');
+    if(nt){
+      if(d.miss) nt.textContent='فيه '+d.miss+' بيعة في الفترة دي من غير سعر شراء مسجل، مش داخلة في حساب المكسب.';
+      else if(!d.n) nt.textContent='مفيش بيعات في الفترة دي.';
+      else nt.textContent='';
+    }
+    var di=document.getElementById('mgn-date');
+    if(di && RST.mode==='d') di.value=RST.anchor;
+    var nx=document.querySelector('#mgn-rep [data-nav="1"]');
+    if(nx){
+      var cur=RST.mode==='d'?RST.anchor:RST.anchor.slice(0,7);
+      var t=tstr();
+      nx.disabled = (RST.mode==='d') ? (cur>=t) : (cur>=t.slice(0,7));
+    }
+    var bd=document.querySelector('#mgn-rep [data-m="d"]'), bm=document.querySelector('#mgn-rep [data-m="m"]');
+    if(bd) bd.className='mgn-b'+(RST.mode==='d'?' on':'');
+    if(bm) bm.className='mgn-b'+(RST.mode==='m'?' on':'');
+  }
+  function shift(n){
+    var d=pdate(RST.anchor);
+    if(RST.mode==='d'){ d.setDate(d.getDate()+n); }
+    else { d.setDate(1); d.setMonth(d.getMonth()+n); }
+    var s=dstr(d), t=tstr();
+    if(RST.mode==='d'){ if(s>t) s=t; } else { if(s.slice(0,7)>t.slice(0,7)) s=t.slice(0,7)+'-01'; }
+    RST.anchor=s; renderPeriod();
+  }
+  function ensureReport(){
+    var rep=document.getElementById('tab-rep'); if(!rep) return;
+    if(!RST.anchor) RST.anchor=tstr();
+    if(!document.getElementById('mgn-rep')){
+      var card=document.createElement('div');
+      card.className='card'; card.id='mgn-rep';
+      card.innerHTML='<h2>المكسب في فترة <em>لك فقط — مش بيطبع</em></h2>'
+        +'<div class="mgn-bar">'
+        +'<button class="mgn-b on" data-m="d">النهاردة</button>'
+        +'<button class="mgn-b" data-m="m">الشهر ده</button>'
+        +'<span class="mgn-sp"></span>'
+        +'<button class="mgn-nav" data-nav="1" title="الفترة اللي بعدها">‹</button>'
+        +'<button class="mgn-nav" data-nav="-1" title="الفترة اللي فاتت">›</button>'
+        +'</div>'
+        +'<div class="mgn-label" id="mgn-label"></div>'
+        +'<div class="grid" id="mgn-cards"></div>'
+        +'<div class="mgn-note" id="mgn-note2" style="margin-top:8px"></div>'
+        +'<div class="mgn-jump"><label>أو اختار يوم</label><input type="date" id="mgn-date"></div>';
+      rep.insertBefore(card, rep.firstChild);
+      card.addEventListener('click', function(e){
+        var t=e.target.closest('button'); if(!t) return;
+        if(t.hasAttribute('data-m')){
+          RST.mode=t.getAttribute('data-m');
+          RST.anchor=RST.mode==='d'?tstr():tstr().slice(0,7)+'-01';
+          renderPeriod(); return;
+        }
+        if(t.hasAttribute('data-nav')){ shift(+t.getAttribute('data-nav')); }
+      });
+      var di=document.getElementById('mgn-date');
+      if(di) di.addEventListener('change', function(){ if(this.value){ RST.mode='d'; RST.anchor=this.value; renderPeriod(); } });
+    }
+    /* the old today / this-month blocks are replaced by the period card above */
+    ['rep-profit-day','rep-profit-month'].forEach(function(id){
+      var g=document.getElementById(id);
+      if(!g) return;
+      g.style.display='none';
+      var s=g.previousElementSibling;
+      if(s && s.className && String(s.className).indexOf('sec')>=0) s.style.display='none';
+      var n=document.getElementById('mgn-note-'+id);
+      if(n) n.style.display='none';
+    });
+    renderPeriod();
+  }
+  window.mgnPeriod=function(){ ensureReport(); };
+
+  /* ---------- wiring ---------- */  var _fp=window.fillProfit;
+  if(typeof _fp==='function'){
+    window.fillProfit=function(){
+      var r=_fp.apply(this,arguments);
+      try{ ensureReport(); }catch(e){}
+      return r;
+    };
+  }
+  var _ut=window.updTotal;
+  if(typeof _ut==='function'){
+    window.updTotal=function(){
+      var r=_ut.apply(this,arguments);
+      try{ paintInvoice(); }catch(e){}
+      return r;
+    };
+  }
+
+  var _ri=window.renderInv;
+  if(typeof _ri==='function'){
+    window.renderInv=function(){
+      var r=_ri.apply(this,arguments);
+      try{ decorate(); }catch(e){}
+      return r;
+    };
+  }
+  var _pm=window.openPm;
+  if(typeof _pm==='function'){
+    window.openPm=function(){
+      var r=_pm.apply(this,arguments);
+      try{ updPm(); }catch(e){}
+      return r;
+    };
+  }
+  document.addEventListener('input', function(e){
+    var id=e.target && e.target.id;
+    if(id==='i_buy'||id==='i_sell'){ try{ updClassic(); }catch(_){} }
+    else if(id==='pm-buy'||id==='pm-sell'){ try{ updPm(); }catch(_){} }
+  }, true);
+  document.addEventListener('change', function(e){
+    var id=e.target && e.target.id;
+    if(id==='i_buy'||id==='i_sell'){ try{ updClassic(); }catch(_){} }
+    else if(id==='pm-buy'||id==='pm-sell'){ try{ updPm(); }catch(_){} }
+  }, true);
+  document.addEventListener('click', function(){
+    setTimeout(function(){ try{ decorate(); ensureReport(); }catch(e){} }, 80);
+  }, true);
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded', function(){ try{ updClassic(); decorate(); }catch(e){} });
+  } else { try{ updClassic(); decorate(); }catch(e){} }
+  window.mgnCheck=function(){ return {M:M, rowProfit:rowProfit}; };
+})();
+
 </script>
 
 <script>
