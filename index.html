@@ -2720,7 +2720,7 @@ try{ v21Init(); }catch(e){}
       if((v.date||'')!==t) return;
       var tm=String(v.ts||'').slice(11,16);
       (v.lines||[]).forEach(function(l){
-        var q=+l.qty||0, p=+l.price||0, ci=v22cost(l.name);
+        var q=+l.qty||0, p=+l.price||0, ci=window.lineCost(l);
         rows.push({time:tm, cust:v.cust||'', name:l.name, qty:q, price:p,
           total:Math.round(q*p*100)/100,
           profit: ci.ok?Math.round(q*(p-ci.c)*100)/100:null,
@@ -2804,7 +2804,7 @@ try{ v21Init(); }catch(e){}
     var old=document.getElementById('inv-view'); if(old && old.parentNode) old.parentNode.removeChild(old);
     var body='', profit=0, anyP=false;
     (v.lines||[]).forEach(function(l){
-      var q=+l.qty||0, p=+l.price||0, tot=Math.round(q*p*100)/100, ci=v22cost(l.name);
+      var q=+l.qty||0, p=+l.price||0, tot=Math.round(q*p*100)/100, ci=window.lineCost(l);
       var pr=ci.ok?Math.round(q*(p-ci.c)*100)/100:null;
       if(pr!==null){ profit+=pr; anyP=true; }
       body+='<tr><td>'+esc(l.name)+'</td><td>'+q+'</td><td>'+num(p)+'</td><td>'+num(tot)+'</td><td>'+(pr===null?'—':num(pr))+'</td></tr>';
@@ -5591,6 +5591,15 @@ window.v27={open:openEditor,img:function(v,style){
     return b>0?b:null;
   }
   /* returns {v: known profit or null, partial: true when some cost was missing} */
+  function lineCost(l){
+    if(l && typeof l.buy==='number') return {c:l.buy, ok:l.buy>0, frozen:true};
+    if(l && l.buy===null) return {c:0, ok:false, frozen:true};
+    var it=null;
+    try{ it=findItem(l&&l.name); }catch(e){}
+    var b=it?(+it.buy||0):0;
+    return {c:b, ok:b>0, frozen:false};
+  }
+  window.lineCost=lineCost;
   function rowProfit(x){
     var d=String(x.desc||'');
     if(d.indexOf('فاتورة ')===0){
@@ -5601,11 +5610,15 @@ window.v27={open:openEditor,img:function(v,style){
       if(!inv) return {v:null, partial:true};
       var tot=0, known=false, miss=false;
       (inv.lines||[]).forEach(function(l){
-        var c=itemCost(l.name);
-        if(c===null){ miss=true; return; }
-        known=true; tot+=r2((+l.qty||0)*((+l.price||0)-c));
+        var c=lineCost(l);
+        if(!c.ok){ miss=true; return; }
+        known=true; tot+=r2((+l.qty||0)*((+l.price||0)-c.c));
       });
       return {v: known?r2(tot):null, partial:miss};
+    }
+    if(typeof x.buy==='number' || x.buy===null){
+      if(!(x.buy>0)) return {v:null, partial:true};
+      return {v: r2((+x.qty||0)*((+x.price||0)-x.buy)), partial:false};
     }
     var c2=itemCost(d);
     if(c2===null) return {v:null, partial:true};
@@ -5656,11 +5669,10 @@ window.v27={open:openEditor,img:function(v,style){
       var q=+l.qty||0, p=+l.price||0;
       var row={v:null, partial:false};
       if(l.name && q>0){
-        var it=null;
-        try{ it=findItem(l.name); }catch(e){}
-        var b=it?(+it.buy||0):0;
+        var c=lineCost(l);
+        var b=c.c;
         tot+=q*p;
-        if(b>0){ row.v=r2(q*(p-b)); known+=row.v; cost+=q*b; }
+        if(c.ok){ row.v=r2(q*(p-b)); known+=row.v; cost+=q*b; }
         else { row.partial=true; miss++; }
       }
       lines.push(row);
@@ -5813,6 +5825,61 @@ window.v27={open:openEditor,img:function(v,style){
     renderPeriod();
   }
   window.mgnPeriod=function(){ ensureReport(); };
+
+
+  /* ---------- freeze the cost at the moment of sale ---------- */
+  var _sb=window.saveBill;
+  if(typeof _sb==='function'){
+    window.saveBill=function(){
+      try{
+        (window.fLines||[]).forEach(function(l){
+          if(!l || !l.name) return;
+          var it=null;
+          try{ it=findItem(l.name); }catch(e){}
+          var b=it?(+it.buy||0):0;
+          l.buy = b>0?b:null;
+          l.pf  = b>0?r2((+l.qty||0)*((+l.price||0)-b)):null;
+        });
+      }catch(e){}
+      var nInv=(window.invoices||[]).length;
+      var res=_sb.apply(this,arguments);
+      try{
+        var arr=window.invoices||[];
+        if(arr.length>nInv){
+          var v=arr[arr.length-1], tot=0, known=false, miss=false;
+          (v.lines||[]).forEach(function(l){
+            if(l.pf===null || l.pf===undefined){ miss=true; return; }
+            known=true; tot+=l.pf;
+          });
+          v.profit = known?r2(tot):null;
+          var db=window.db||[];
+          for(var i=db.length-1;i>=0;i--){
+            if(db[i] && db[i].type==='sale' && String(db[i].desc||'').indexOf('فاتورة ')===0){
+              db[i].profit=v.profit; break;
+            }
+          }
+          try{ window.saveInvoices(); }catch(e){}
+          try{ save(); }catch(e){}
+        }
+      }catch(e){}
+      return res;
+    };
+  }
+  var _add=window.add;
+  if(typeof _add==='function'){
+    window.add=function(t){
+      try{
+        if(t && t.type==='sale' && String(t.desc||'').indexOf('فاتورة ')!==0){
+          var it=null;
+          try{ it=findItem(t.desc); }catch(e){}
+          var b=it?(+it.buy||0):0;
+          t.buy = b>0?b:null;
+          t.profit = b>0?r2((+t.qty||0)*((+t.price||0)-b)):null;
+        }
+      }catch(e){}
+      return _add.apply(this,arguments);
+    };
+  }
 
   /* ---------- wiring ---------- */  var _fp=window.fillProfit;
   if(typeof _fp==='function'){
