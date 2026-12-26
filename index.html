@@ -317,7 +317,7 @@ td.ivx-tap:active{background:#F1F6F2}
   padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 tr.bill-open{cursor:pointer}
 tr.bill-open:hover td{background:#F4F8F4}
-.draft-row{display:flex;align-items:center;gap:10px;background:#FFF8E6;border:1px solid #F0DCA6;border-radius:11px;padding:10px 12px}
+.draft-row{display:flex;align-items:center;gap:10px;background:#FFF8E6;border:1px solid #F0DCA6;border-radius:11px;padding:10px 12px;margin:0 0 12px}
 .draft-row .dr-main{flex:1;min-width:0}
 .draft-row .dr-main b{display:block;font-size:13.5px;color:#6B5320}
 .draft-row .dr-main span{display:block;font-size:12px;color:#8A7136;margin-top:2px}
@@ -6934,21 +6934,22 @@ window.v27={open:openEditor,img:function(v,style){
       tr.title='افتح الفاتورة';
     });
 
-    /* the unfinished draft, on top of the list */
+    /* the unfinished draft, above the list (outside the table, so it fits a phone) */
     var d=draftRead();
     var old=document.getElementById('billDraftRow');
     if(old && old.parentNode) old.parentNode.removeChild(old);
     if(!d) return;
-    var tr=document.createElement('tr');
-    tr.id='billDraftRow';
-    var td=document.createElement('td');
-    td.colSpan=7;
-    td.innerHTML='<div class="draft-row"><div class="dr-main"><b>مسودة غير مكتملة</b>'
+    var wrap=null;
+    try{ wrap=body.closest('.tbl-wrap'); }catch(e){}
+    var host=wrap?wrap.parentNode:body.parentNode;
+    var box=document.createElement('div');
+    box.id='billDraftRow';
+    box.className='draft-row';
+    box.innerHTML='<div class="dr-main"><b>مسودة غير مكتملة</b>'
       +'<span>'+(d.cust?esc(d.cust):'من غير عميل')+' · '+(d.lines.length)+' بند · '+num(d.total)+' ج</span></div>'
       +'<div class="dr-acts"><button type="button" class="mini" id="drGo">كمّل</button>'
-      +'<button type="button" class="mini d" id="drDel">امسح</button></div></div>';
-    tr.appendChild(td);
-    body.insertBefore(tr, body.firstChild);
+      +'<button type="button" class="mini d" id="drDel">امسح</button></div>';
+    if(wrap) host.insertBefore(box, wrap); else host.insertBefore(box, host.firstChild);
     document.getElementById('drGo').onclick=function(){
       try{ if(typeof window.go==='function') window.go('bill'); }catch(e){}
       draftLoad();
