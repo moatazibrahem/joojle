@@ -2,7 +2,7 @@
    The whole app is one page. Cache it so it opens with no connection,
    but always try the network first for the page itself so a new version
    lands as soon as he opens it while online. */
-const VERSION = 'joojle-v27-pwa-2';
+const VERSION = 'joojle-v27-pwa-3';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -26,6 +26,9 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  /* the drawing page and its plate are not part of this app shell */
+  if (/\/(draw\.html|plate\.png)$/.test(url.pathname)) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(
