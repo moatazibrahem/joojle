@@ -222,13 +222,11 @@ td .ln-mgn.neg{color:#B42318}
 .logo{background:#0B3D2E url(logo-mark-128.png) center/cover no-repeat !important;color:transparent !important;font-size:0 !important;border:1px solid rgba(255,255,255,.14)}
 .locklogo{background:#0B3D2E url(logo-mark-128.png) center/cover no-repeat !important;color:transparent !important;font-size:0 !important;box-shadow:0 8px 22px rgba(0,0,0,.18)}
 
-/* ===== v30: the full approved logo on the phone, above the title bar ===== */
+/* ===== v30: the full approved logo, full width, at the top of the phone page ===== */
 #topbrand{display:none}
 @media screen and (max-width:820px){
-  #topbrand{display:flex;justify-content:center;align-items:center;background:#fff;
-    padding:10px 12px 9px;border-bottom:1px solid var(--line);flex:0 0 auto}
-  #topbrand img{display:block;width:88px;height:88px;border-radius:16px;
-    box-shadow:0 3px 10px rgba(11,61,46,.18)}
+  #topbrand{display:block;background:#0B3D2E;line-height:0;flex:0 0 auto;margin:0;padding:0}
+  #topbrand img{display:block;width:100%;height:auto;margin:0;padding:0;border-radius:0;max-width:100%}
 }
 </style>
 </head>
@@ -278,7 +276,7 @@ td .ln-mgn.neg{color:#B42318}
 </aside>
 
 <div class="main">
-  <div id="topbrand"><img src="icon-512.png" alt="جوجل"></div>
+  <div id="topbrand"><img src="logo-header.png" alt="جوجل"></div>
   <div class="top">
     <h1 id="ptitle">الرئيسية</h1>
     <div class="sp"></div>
