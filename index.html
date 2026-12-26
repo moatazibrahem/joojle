@@ -291,6 +291,23 @@ td.ivx-tap:active{background:#F1F6F2}
 
 /* ===== v35: build number under the login card ===== */
 .lock-ver{margin:14px 0 0;text-align:center;font-size:11px;color:#A9B5AE;letter-spacing:.4px}
+
+/* ===== v36: the install button ===== */
+.inst-lock{margin:12px 0 0}
+.inst-btn{width:100%;font-family:inherit;background:#fff;color:var(--green);border:1.5px solid #0B3D2E;
+  border-radius:12px;padding:12px 14px;font-size:14.5px;font-weight:700;cursor:pointer}
+#instBar{display:flex;align-items:center;gap:8px;background:#0B3D2E;color:#fff;padding:9px 12px;font-size:12.5px;line-height:1.4}
+#instBar span{flex:1;min-width:0}
+#instBar button{font-family:inherit;border:0;border-radius:9px;padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
+#instBar #instBarBtn{background:var(--gold);color:#1B2A22;white-space:nowrap}
+#instBar #instBarX{background:transparent;color:#B9CFC3;font-size:18px;line-height:1;padding:2px 6px}
+#instWrap{position:fixed;inset:0;z-index:9900;background:rgba(8,20,15,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+.inst-card{background:#fff;border-radius:16px;width:100%;max-width:360px;padding:18px 18px 16px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.inst-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.inst-head b{flex:1;font-size:15px;color:var(--green)}
+.inst-head button{font-family:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 11px;font-size:12.5px;cursor:pointer}
+.inst-list{margin:0;padding:0 18px 0 0;font-size:13.5px;line-height:2;color:#25352D}
+.inst-note{margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.7}
 </style>
 </head>
 <body>
@@ -6163,7 +6180,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='35';
+  var BUILD='36';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -6586,6 +6603,127 @@ window.v27={open:openEditor,img:function(v,style){
   }, 700);
 
   window.pmmOpen=function(i){ openMgr(i); };
+})();
+
+</script>
+
+<script>
+/* ===== v36: install it as a real app =====
+   He was opening the program as a Chrome tab, so back closed the tab. Chrome
+   can only keep back inside the program once it runs as an installed app, so
+   the install has to be impossible to miss: a button on the login screen and a
+   strip inside the app, both hidden the moment it runs standalone. */
+(function(){
+  var BUILD='36';
+  var hideKey='googl_inst_hide';
+  var bip=null;
+
+  function $(id){ return document.getElementById(id); }
+  function standalone(){
+    try{
+      if(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+      if(window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) return true;
+      if(window.matchMedia && window.matchMedia('(display-mode: minimal-ui)').matches) return true;
+    }catch(e){}
+    return !!(window.navigator && navigator.standalone);
+  }
+  function hidden(){
+    try{ return sessionStorage.getItem(hideKey)==='1'; }catch(e){ return false; }
+  }
+  function setHidden(v){
+    try{ if(v) sessionStorage.setItem(hideKey,'1'); else sessionStorage.removeItem(hideKey); }catch(e){}
+  }
+
+  function steps(){
+    var w=document.createElement('div');
+    w.id='instWrap';
+    w.innerHTML='<div class="inst-card" role="dialog" aria-label="تثبيت التطبيق">'
+      +'<div class="inst-head"><b>تثبيت البرنامج على الموبايل</b><button type="button" id="inst-x">إغلاق</button></div>'
+      +'<ol class="inst-list">'
+      +'<li>افتح البرنامج في كروم على الموبايل.</li>'
+      +'<li>دوس على النقط الثلاثة اللي فوق على اليمين.</li>'
+      +'<li>اختار «تثبيت التطبيق»، ولو مش موجودة اختار «إضافة إلى الشاشة الرئيسية».</li>'
+      +'<li>بعد كده افتح البرنامج من الأيقونة اللي على الشاشة، مش من كروم.</li>'
+      +'</ol>'
+      +'<p class="inst-note">لما يفتح من الأيقونة، مش هتلاقي شريط كروم خالص، وزرار الرجوع هيرجعك خطوة ورا جوه البرنامج.</p>'
+      +'</div>';
+    document.body.appendChild(w);
+    $('inst-x').onclick=function(){ if(w.parentNode) w.parentNode.removeChild(w); };
+    w.addEventListener('click',function(e){ if(e.target===w && w.parentNode) w.parentNode.removeChild(w); });
+  }
+
+  function go(){
+    if(bip){
+      bip.prompt();
+      bip.userChoice.then(function(c){
+        if(c && c.outcome==='accepted'){ hideAll(); }
+        bip=null;
+      }).catch(function(){});
+      return;
+    }
+    steps();
+  }
+
+  function hideAll(){
+    ['instBar','instLock'].forEach(function(id){
+      var el=$(id); if(el && el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+  function shouldShow(){ return !standalone() && !hidden(); }
+
+  function paint(){
+    if(!shouldShow()){ hideAll(); return; }
+
+    /* login screen */
+    var card=document.querySelector('.lockcard');
+    if(card && !$('instLock')){
+      var p=document.createElement('p');
+      p.id='instLock';
+      p.className='inst-lock';
+      p.innerHTML='<button type="button" class="inst-btn" id="instLockBtn">ثبّت التطبيق على الموبايل</button>';
+      var anchor=$('lockVer');
+      if(anchor && anchor.parentNode===card) card.insertBefore(p, anchor);
+      else card.appendChild(p);
+      $('instLockBtn').onclick=go;
+    }
+
+    /* inside the app */
+    if(!$('instBar')){
+      var main=document.querySelector('.main');
+      var top=document.querySelector('.main > .top');
+      if(main && top){
+        var bar=document.createElement('div');
+        bar.id='instBar';
+        bar.innerHTML='<span>ثبّت البرنامج على الموبايل عشان يفتح تطبيق لوحده</span>'
+          +'<button type="button" id="instBarBtn">تثبيت</button>'
+          +'<button type="button" id="instBarX" aria-label="إخفاء">×</button>';
+        main.insertBefore(bar, top);
+        $('instBarBtn').onclick=go;
+        $('instBarX').onclick=function(){ setHidden(true); hideAll(); };
+      }
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt',function(e){
+    e.preventDefault();
+    bip=e;
+    try{ paint(); }catch(_){}
+  });
+  window.addEventListener('appinstalled',function(){ try{ hideAll(); }catch(e){} });
+
+  function start(){
+    try{ paint(); }catch(e){}
+    setTimeout(function(){ try{ paint(); }catch(e){} },1200);
+    setTimeout(function(){ try{ paint(); }catch(e){} },3000);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+
+  window.__joojleInstall=function(){
+    return {standalone:standalone(), hasPrompt:!!bip, hidden:hidden(),
+      buttons:['instLockBtn','instBarBtn'].filter(function(id){ return !!$(id); }),
+      build:BUILD};
+  };
 })();
 
 </script>
