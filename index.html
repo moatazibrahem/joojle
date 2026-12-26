@@ -228,6 +228,42 @@ td .ln-mgn.neg{color:#B42318}
   #topbrand{display:block;background:#0B3D2E;line-height:0;flex:0 0 auto;margin:0;padding:0}
   #topbrand img{display:block;width:100%;height:auto;margin:0;padding:0;border-radius:0;max-width:100%}
 }
+
+/* ===== v31: edit sheet for an inventory item ===== */
+td.ivx-tap{cursor:pointer}
+td.ivx-tap .ivx-pen{display:inline-block;margin-inline-start:7px;color:#0B3D2E;opacity:.55;font-size:14px}
+td.ivx-tap:active{background:#F1F6F2}
+#ivxWrap{position:fixed;inset:0;z-index:9800;background:rgba(8,20,15,.55);display:flex;align-items:flex-end;justify-content:center}
+#ivxWrap .ivx-card{width:100%;max-width:520px;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.28);max-height:92vh;overflow:auto}
+#ivxWrap .ivx-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid #E3E8DF;position:sticky;top:0;background:#fff;border-radius:16px 16px 0 0}
+#ivxWrap .ivx-head b{font-size:15.5px;color:#0B3D2E}
+#ivxWrap .ivx-head button{border:1px solid #E3E8DF;background:#fff;border-radius:9px;padding:7px 11px;font-family:inherit;font-size:13px;color:#33453C}
+#ivxWrap .ivx-body{padding:14px 16px 20px}
+#ivxWrap label{display:block;font-size:12.5px;color:#5C6B62;margin:12px 0 6px}
+#ivxWrap input{width:100%;box-sizing:border-box;font-family:inherit;font-size:16px;padding:12px 11px;border:1px solid #DCE4DD;border-radius:10px;background:#fff;color:#1B2A22}
+#ivxWrap input:focus{outline:none;border-color:#0B3D2E;box-shadow:0 0 0 3px rgba(11,61,46,.10)}
+#ivxWrap .ivx-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ivxWrap .ivx-acts{display:flex;gap:10px;margin-top:20px}
+#ivxWrap .ivx-acts button{flex:1;font-family:inherit;font-size:16px;padding:14px;border-radius:11px;border:1px solid #DCE4DD;background:#fff;color:#33453C}
+#ivxWrap .ivx-acts #ivx-save{background:#0B3D2E;border-color:#0B3D2E;color:#fff;font-weight:700}
+#ivx-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:9900;background:#0B3D2E;color:#fff;
+  padding:11px 18px;border-radius:11px;font-family:inherit;font-size:14px;box-shadow:0 10px 26px rgba(0,0,0,.28);
+  opacity:0;pointer-events:none;transition:opacity .18s}
+#ivx-toast.on{opacity:1}
+@media screen and (min-width:701px){
+  #ivxWrap{align-items:center}
+  #ivxWrap .ivx-card{border-radius:16px}
+  #ivxWrap .ivx-head{border-radius:16px 16px 0 0}
+}
+
+/* ===== v32: ask before leaving ===== */
+#ivcWrap{position:fixed;inset:0;z-index:9900;background:rgba(8,20,15,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+#ivcWrap .ivc-card{background:#fff;border-radius:16px;max-width:330px;width:100%;padding:20px 18px 16px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.3)}
+#ivcWrap .ivc-q{font-size:16.5px;font-weight:700;color:#0B3D2E;margin:0 0 6px}
+#ivcWrap .ivc-sub{font-size:12.5px;color:#74827A;margin:0 0 16px;line-height:1.6}
+#ivcWrap .ivc-acts{display:flex;gap:10px}
+#ivcWrap button{flex:1;font-family:inherit;font-size:15.5px;padding:13px;border-radius:11px;border:1px solid #DCE4DD;background:#fff;color:#33453C;cursor:pointer}
+#ivcWrap #ivc-yes{background:#B42318;border-color:#B42318;color:#fff;font-weight:700}
 </style>
 </head>
 <body>
@@ -5944,6 +5980,250 @@ window.v27={open:openEditor,img:function(v,style){
     document.addEventListener('DOMContentLoaded', function(){ try{ updClassic(); decorate(); }catch(e){} });
   } else { try{ updClassic(); decorate(); }catch(e){} }
   window.mgnCheck=function(){ return {M:M, rowProfit:rowProfit}; };
+})();
+
+</script>
+
+<script>
+/* ===== v31: editing an item from المخزون =====
+   The inventory table only had +, −, صورة, حذف. Tapping the item name (or the
+   pencil next to it) opens an edit sheet that writes the change back into the
+   same items array the rest of the app reads, so prices, the invoice screen and
+   the profit column all see the new numbers. */
+(function(){
+  var IKEY='googl_items_v1';
+
+  function arr(){ return (window.items||[]); }
+  function byName(n){
+    n=String(n||'').trim();
+    var a=arr(), hit=null;
+    for(var i=0;i<a.length;i++){ if(String(a[i].name||'').trim()===n){ hit=a[i]; break; } }
+    return hit;
+  }
+  function persist(){
+    try{ localStorage.setItem(IKEY, JSON.stringify(arr())); }catch(e){}
+    try{ if(typeof window.saveItems==='function') window.saveItems(); }catch(e){}
+    try{ if(typeof window.render==='function') window.render(); }catch(e){}
+  }
+  function toast(msg){
+    var t=document.getElementById('ivx-toast');
+    if(!t){ t=document.createElement('div'); t.id='ivx-toast'; document.body.appendChild(t); }
+    t.textContent=msg; t.className='on';
+    clearTimeout(t._tm); t._tm=setTimeout(function(){ t.className=''; },2200);
+  }
+  var guard=null;
+  function dropGuard(){
+    var g=window.__joojleBackGuards;
+    if(guard && g){ var i=g.indexOf(guard); if(i>=0) g.splice(i,1); }
+    guard=null;
+  }
+  function close(){
+    dropGuard();
+    var w=document.getElementById('ivxWrap');
+    if(w && w.parentNode) w.parentNode.removeChild(w);
+    document.body.style.overflow='';
+  }
+  function sheet(it){
+    close();
+    var w=document.createElement('div');
+    w.id='ivxWrap';
+    w.innerHTML=
+      '<div class="ivx-card" role="dialog" aria-label="تعديل الصنف">'
+      +'<div class="ivx-head"><b>تعديل الصنف</b><button type="button" id="ivx-x">إغلاق</button></div>'
+      +'<div class="ivx-body">'
+      +'<label for="ivx-name">اسم الصنف</label><input id="ivx-name" type="text" autocomplete="off">'
+      +'<label for="ivx-code">الكود أو الباركود</label><input id="ivx-code" type="text" autocomplete="off" placeholder="اتركه فاضي لو مفيش">'
+      +'<label for="ivx-unit">الوحدة</label><input id="ivx-unit" type="text" autocomplete="off">'
+      +'<div class="ivx-row">'
+      +'<div><label for="ivx-buy">سعر الشراء</label><input id="ivx-buy" type="number" inputmode="decimal" min="0" step="0.5"></div>'
+      +'<div><label for="ivx-sell">سعر البيع</label><input id="ivx-sell" type="number" inputmode="decimal" min="0" step="0.5"></div>'
+      +'</div>'
+      +'<div class="ivx-row">'
+      +'<div><label for="ivx-qty">الكمية الحالية</label><input id="ivx-qty" type="number" inputmode="numeric" min="0"></div>'
+      +'<div><label for="ivx-min">الحد الأدنى</label><input id="ivx-min" type="number" inputmode="numeric" min="0"></div>'
+      +'</div>'
+      +'<div class="ivx-acts"><button type="button" id="ivx-save">احفظ التعديل</button><button type="button" id="ivx-cancel">إلغاء</button></div>'
+      +'</div></div>';
+    document.body.appendChild(w);
+    document.body.style.overflow='hidden';
+    window.__joojleBackGuards=window.__joojleBackGuards||[];
+    guard=function(){ close(); return true; };
+    window.__joojleBackGuards.push(guard);
+    var g=function(id){ return document.getElementById(id); };
+    g('ivx-name').value=it.name||'';
+    g('ivx-code').value=it.code||'';
+    g('ivx-unit').value=it.unit||'';
+    g('ivx-buy').value=(it.buy===0||it.buy)?it.buy:'';
+    g('ivx-sell').value=(it.sell===0||it.sell)?it.sell:'';
+    g('ivx-qty').value=(it.qty===0||it.qty)?it.qty:'';
+    g('ivx-min').value=(it.min===0||it.min)?it.min:'';
+    g('ivx-x').onclick=close;
+    g('ivx-cancel').onclick=close;
+    w.addEventListener('click',function(e){ if(e.target===w) close(); });
+    g('ivx-save').onclick=function(){
+      var n=g('ivx-name').value.trim();
+      if(!n){ alert('اكتب اسم الصنف'); g('ivx-name').focus(); return; }
+      var other=byName(n);
+      if(other && String(other.id)!==String(it.id)){ alert('فيه صنف بالاسم ده بالفعل'); g('ivx-name').focus(); return; }
+      it.name=n;
+      it.code=g('ivx-code').value.trim();
+      it.unit=g('ivx-unit').value.trim()||'قطعة';
+      it.buy=+g('ivx-buy').value||0;
+      it.sell=+g('ivx-sell').value||0;
+      it.qty=+g('ivx-qty').value||0;
+      it.min=+g('ivx-min').value||0;
+      persist();
+      close();
+      toast('اتحفظ التعديل');
+    };
+    var f=g('ivx-name'); if(f) setTimeout(function(){ try{ f.focus(); f.select(); }catch(e){} },60);
+  }
+
+  function decorate(){
+    var body=document.getElementById('inv-body');
+    if(!body) return;
+    var rows=body.querySelectorAll('tr');
+    for(var i=0;i<rows.length;i++){
+      var tr=rows[i], first=tr.children[0];
+      if(!first || tr.getAttribute('data-ivx')==='1') continue;
+      if(first.colSpan>1 || /(^|\s)empty(\s|$)/.test(first.className||'')) continue;
+      var name=String(first.textContent||'').trim();
+      if(!name || !byName(name)) continue;
+      tr.setAttribute('data-ivx','1');
+      first.className=(first.className?first.className+' ':'')+'ivx-tap';
+      var pen=document.createElement('span');
+      pen.className='ivx-pen'; pen.textContent='✎';
+      first.appendChild(pen);
+    }
+  }
+  document.addEventListener('click',function(e){
+    var cell=e.target.closest ? e.target.closest('#inv-body td.ivx-tap') : null;
+    if(!cell) return;
+    var tr=cell.parentNode;
+    var txt=String(cell.textContent||'').replace('✎','').trim();
+    var it=byName(txt);
+    if(it) sheet(it);
+  },true);
+
+  function boot(){
+    decorate();
+    var body=document.getElementById('inv-body');
+    if(body && window.MutationObserver){
+      new MutationObserver(function(){ decorate(); }).observe(body,{childList:true});
+    }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
+  else boot();
+  window.ivxEdit=function(name){ var it=byName(name); if(it) sheet(it); };
+})();
+
+</script>
+
+<script>
+/* ===== v32: phone back button, logo → الرئيسية, confirm before leaving =====
+   On Android the hardware/gesture back used to leave the app. Now every in-app
+   screen change adds a history entry, so back walks the screens he came through;
+   at الرئيسية it asks «هل تود الخروج؟» instead of closing silently. The خروج
+   button asks the same question. Tapping the logo goes home. */
+(function(){
+  var hist=['dash'];
+  var silent=false;
+  window.__joojleBackGuards = window.__joojleBackGuards || [];
+
+  function lockVisible(){
+    var l=document.getElementById('lock');
+    return !!(l && l.style.display!=='none');
+  }
+  function visibleTab(){
+    var s=document.querySelector('.wrap > section:not(.hide)');
+    return s ? s.id.replace(/^tab-/,'') : null;
+  }
+  function pushEntry(){
+    try{ history.pushState({joojle:hist.length},''); }catch(e){}
+  }
+  function goQuiet(k){
+    silent=true;
+    try{ if(typeof window.go==='function') window.go(k); }catch(e){}
+    silent=false;
+  }
+  function doLogout(){
+    try{ sessionStorage.removeItem('googl_in'); sessionStorage.removeItem('googl_in_v2'); }catch(e){}
+    try{ location.reload(); }catch(e){}
+  }
+  function closeAsk(){
+    var w=document.getElementById('ivcWrap');
+    if(w && w.parentNode) w.parentNode.removeChild(w);
+  }
+  function askExit(){
+    if(document.getElementById('ivcWrap')) return;
+    var w=document.createElement('div');
+    w.id='ivcWrap';
+    w.innerHTML='<div class="ivc-card" role="dialog" aria-label="خروج">'
+      +'<p class="ivc-q">هل تود الخروج؟</p>'
+      +'<p class="ivc-sub">هتحتاج كلمة السر تاني لما تفتح البرنامج.</p>'
+      +'<div class="ivc-acts"><button type="button" id="ivc-yes">نعم</button><button type="button" id="ivc-no">لا</button></div>'
+      +'</div>';
+    document.body.appendChild(w);
+    var guard=function(){ closeAsk(); return true; };
+    window.__joojleBackGuards.push(guard);
+    function done(){ var i=window.__joojleBackGuards.indexOf(guard); if(i>=0) window.__joojleBackGuards.splice(i,1); closeAsk(); }
+    document.getElementById('ivc-no').onclick=done;
+    document.getElementById('ivc-yes').onclick=function(){ done(); doLogout(); };
+    w.addEventListener('click',function(e){ if(e.target===w) done(); });
+  }
+
+  function wrapGo(){
+    if(typeof window.go!=='function' || window.go.__joojleWrapped) return;
+    var orig=window.go;
+    var w=function(k){
+      var before=visibleTab();
+      var r=orig.apply(this,arguments);
+      var after=visibleTab();
+      if(after && after!==before && !silent && after!==hist[hist.length-1]){ hist.push(after); pushEntry(); }
+      return r;
+    };
+    w.__joojleWrapped=true;
+    window.go=w;
+  }
+  function wrapLogout(){
+    if(typeof window.logout!=='function' || window.logout.__joojleWrapped) return;
+    var w=function(){ askExit(); };
+    w.__joojleWrapped=true;
+    window.logout=w;
+  }
+
+  window.addEventListener('popstate',function(){
+    var g=window.__joojleBackGuards;
+    for(var i=g.length-1;i>=0;i--){
+      if(typeof g[i]==='function' && g[i]()){ pushEntry(); return; }
+    }
+    if(lockVisible()) return;                 // already locked: let the browser close it
+    if(hist.length>1){
+      hist.pop();
+      goQuiet(hist[hist.length-1]);
+      pushEntry();                            // keep one entry so the next back is caught too
+      return;
+    }
+    pushEntry();                              // at الرئيسية: stay in the app and ask
+    askExit();
+  });
+
+  function wire(){
+    wrapGo(); wrapLogout();
+    var tb=document.getElementById('topbrand');
+    if(tb && !tb.__joojleHome){
+      tb.__joojleHome=true;
+      tb.style.cursor='pointer';
+      tb.setAttribute('role','button');
+      tb.setAttribute('title','الرئيسية');
+      tb.addEventListener('click',function(){ if(!lockVisible()) goQuiet('dash'); });
+    }
+    if(!hist.__pushed){ hist.__pushed=true; pushEntry(); }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',wire);
+  else wire();
+  setTimeout(wire,400);
+  setTimeout(wire,1500);
 })();
 
 </script>
