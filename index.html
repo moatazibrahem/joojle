@@ -382,6 +382,25 @@ tr.bill-open:hover td{background:#F4F8F4}
   .pay-row input[data-ref]{grid-area:ref}
   .pay-row button{grid-area:x;width:40px}
 }
+
+/* ===== v39: full backup ===== */
+.bk-last{margin:14px 0 0;font-size:12.5px;color:#4B5B53;background:#F2F6F2;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.bk-last.old{background:#FFF8E6;border-color:#F0DCA6;color:#6B5320}
+#bkView{position:fixed;inset:0;z-index:9800;background:rgba(8,20,15,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.bk-card{background:#fff;border-radius:16px;width:100%;max-width:420px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.bk-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.bk-head b{flex:1;font-size:15.5px;color:var(--green)}
+.bk-head button{font-family:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 11px;font-size:12.5px;cursor:pointer}
+.bk-when{margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.bk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.bk-grid>div{background:#F6F8F4;border-radius:10px;padding:8px 10px}
+.bk-grid span{display:block;font-size:11px;color:var(--muted)}
+.bk-grid b{display:block;font-size:15px;color:var(--green);margin-top:2px}
+.bk-warn{font-size:12px;color:#8A5A2B;background:#FFF8E6;border:1px solid #F0DCA6;border-radius:10px;padding:9px 11px;line-height:1.7;margin:0 0 12px}
+.bk-acts{display:flex;gap:9px}
+.bk-acts button{flex:1;font-family:inherit;border-radius:11px;padding:13px 10px;font-size:14.5px;font-weight:700;cursor:pointer}
+.bk-main{background:#0B3D2E;color:#fff;border:0}
+.bk-alt{background:#fff;color:var(--green);border:1.5px solid var(--green)}
 </style>
 </head>
 <body>
@@ -6254,7 +6273,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='38';
+  var BUILD='39';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -6351,6 +6370,7 @@ window.v27={open:openEditor,img:function(v,style){
   /* ---------- the exit question ---------- */
   function closeAsk(){ var w=$('ivcWrap'); if(w && w.parentNode) w.parentNode.removeChild(w); askOpen=false; }
   function saveEverything(){
+    if(window.__noSaveOnUnload) return;   /* a restore is writing; never overwrite it */
     var el=topLayer();
     if(el) flush(el);
     try{ if(typeof window.saveItems==='function') window.saveItems(); }catch(e){}
@@ -7559,6 +7579,206 @@ window.v27={open:openEditor,img:function(v,style){
   };
   window.payText=payText;
   window.__pay=function(){ return {rows:rows, sum:rowsSum(), total:totalNow(), wallets:wallets()}; };
+})();
+
+</script>
+
+<script>
+/* ===== v39: a backup that actually brings everything back =====
+   The file already carried the items and invoices, but restoring it only ever
+   merged — it never replaced, so an old backup could not bring back a deleted
+   item or an old price, and nothing told him what was inside the file.
+   Now: the file says what it holds, restore shows that first, takes a safety
+   copy of the current data, and then puts everything back exactly as it was. */
+(function(){
+  var KEYS=['googl_shop_v1','googl_items_v1','googl_contacts_v1','googl_invoices_v1',
+            'googl_acc_v1','googl_emp_v1','googl_att_v1','googl_settings_v1',
+            'googl_users_v2','googl_log_v1','googl_returns_v1','googl_credit_v1'];
+  var LAST='googl_lastbackup_v1';
+  var SAFE='googl_before_restore_v1';
+
+  function $(id){ return document.getElementById(id); }
+  function num(x){ return (Math.round((+x||0)*100)/100).toLocaleString('en-US'); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function today(){
+    try{ if(typeof window.today==='function') return window.today(); }catch(e){}
+    var d=new Date(); function p(n){ return (n<10?'0':'')+n; }
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  }
+  function readKey(k){
+    try{ var v=localStorage.getItem(k); if(v===null||v==='') return null; return JSON.parse(v); }catch(e){ return null; }
+  }
+  function arr(k){ var v=readKey(k); return Array.isArray(v)?v:[]; }
+
+  /* what the shop actually holds, in one object */
+  function collect(){
+    var data={}, counts={};
+    KEYS.forEach(function(k){
+      var v=readKey(k);
+      if(v===null) return;
+      data[k]=v;
+      counts[k]=Array.isArray(v)?v.length:(v&&typeof v==='object'?Object.keys(v).length:1);
+    });
+    var inv=Array.isArray(data['googl_invoices_v1'])?data['googl_invoices_v1']:[];
+    var due=0, sales=0;
+    inv.forEach(function(v){ sales+=(+v.total||0); due+=Math.max(0,(+v.total||0)-(+v.paid||0)); });
+    var it=Array.isArray(data['googl_items_v1'])?data['googl_items_v1']:[];
+    var stockValue=0;
+    it.forEach(function(x){ stockValue+=(+x.qty||0)*(+x.buy||0); });
+    var shop='جوجل';
+    try{ shop=(data['googl_settings_v1']&&data['googl_settings_v1'].shop)||shop; }catch(e){}
+    return {
+      data:data,
+      summary:{
+        shop:shop, at:new Date().toISOString(), date:today(),
+        items:counts['googl_items_v1']||0,
+        invoices:counts['googl_invoices_v1']||0,
+        contacts:counts['googl_contacts_v1']||0,
+        movements:counts['googl_shop_v1']||0,
+        accounts:counts['googl_acc_v1']||0,
+        employees:counts['googl_emp_v1']||0,
+        sales:Math.round(sales*100)/100,
+        due:Math.round(due*100)/100,
+        stockValue:Math.round(stockValue*100)/100
+      }
+    };
+  }
+
+  function download(obj, name){
+    var blob=new Blob([JSON.stringify(obj,null,1)],{type:'application/json'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.parentNode.removeChild(a); }catch(e){} },1500);
+    return blob.size;
+  }
+
+  function exportData(){
+    var c=collect();
+    var pack={app:'googl', kind:'full-backup', version:3, at:c.summary.at, shop:c.summary.shop,
+      summary:c.summary, data:c.data};
+    var name='googl-backup-'+c.summary.date+'.json';
+    var size=download(pack,name);
+    try{ localStorage.setItem(LAST, JSON.stringify({at:c.summary.at, date:c.summary.date, size:size, summary:c.summary})); }catch(e){}
+    paintLast();
+    alert('النسخة اتنزلت: '+c.summary.items+' صنف، '+c.summary.invoices+' فاتورة، '+c.summary.contacts+' عميل، '+c.summary.movements+' حركة.');
+  }
+
+  /* ---------- restore ---------- */
+  function closeSheet(){ var w=$('bkView'); if(w && w.parentNode) w.parentNode.removeChild(w); }
+  function showRestore(pack, fileName){
+    var s=pack.summary||{};
+    var when='';
+    try{ var d=new Date(pack.at); when=d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }catch(e){ when=pack.at||''; }
+    var w=document.createElement('div');
+    w.id='bkView';
+    w.innerHTML='<div class="bk-card" role="dialog" aria-label="استرجاع نسخة">'
+      +'<div class="bk-head"><b>النسخة اللى فى الملف</b><button type="button" id="bkX">إغلاق</button></div>'
+      +'<p class="bk-when">'+esc(when)+' · '+(pack.shop?esc(pack.shop):'جوجل')+'</p>'
+      +'<div class="bk-grid">'
+      +'<div><span>أصناف</span><b>'+(s.items||0)+'</b></div>'
+      +'<div><span>فواتير</span><b>'+(s.invoices||0)+'</b></div>'
+      +'<div><span>عملاء</span><b>'+(s.contacts||0)+'</b></div>'
+      +'<div><span>حركات</span><b>'+(s.movements||0)+'</b></div>'
+      +'<div><span>مبيعات</span><b>'+num(s.sales||0)+' ج</b></div>'
+      +'<div><span>فاضل عند الناس</span><b>'+num(s.due||0)+' ج</b></div>'
+      +'</div>'
+      +'<p class="bk-warn">الاسترجاع بيرجّع البيانات اللى فى الملف زى ما هى، وبيستبدل اللى على الجهاز دلوقتى. قبل ما يبدأ، بينزّل نسخة من البيانات الحالية كنوع من الأمان.</p>'
+      +'<div class="bk-acts"><button type="button" class="bk-main" id="bkGo">استرجع النسخة</button>'
+      +'<button type="button" class="bk-alt" id="bkNo">إلغاء</button></div>'
+      +'</div>';
+    document.body.appendChild(w);
+    $('bkX').onclick=closeSheet;
+    $('bkNo').onclick=closeSheet;
+    w.addEventListener('click',function(e){ if(e.target===w) closeSheet(); });
+    $('bkGo').onclick=function(){
+      try{
+        /* safety copy of what is on the device right now */
+        var now=collect();
+        try{ localStorage.setItem(SAFE, JSON.stringify({at:new Date().toISOString(), data:now.data})); }catch(e){}
+        download({app:'googl',kind:'full-backup',version:3,at:now.summary.at,shop:now.summary.shop,summary:now.summary,data:now.data},
+                 'googl-قبل-الاسترجاع-'+today()+'.json');
+      }catch(e){}
+      window.__noSaveOnUnload=true;     /* the page is about to reload; do not save the old data over the restored one */
+      var ok=0, fail=0;
+      KEYS.forEach(function(k){
+        try{
+          if(pack.data && Object.prototype.hasOwnProperty.call(pack.data,k)){
+            localStorage.setItem(k, JSON.stringify(pack.data[k])); ok++;
+          } else {
+            localStorage.removeItem(k); ok++;
+          }
+        }catch(e){ fail++; }
+      });
+      closeSheet();
+      alert('تم الاسترجاع: '+ok+' مجموعة بيانات'+(fail?(' · فشل '+fail):'')+'. البرنامج هيعيد التحميل.');
+      setTimeout(function(){ location.reload(); },120);
+    };
+  }
+
+  function importData(inp){
+    var f=inp && inp.files && inp.files[0];
+    if(!f){ return; }
+    var r=new FileReader();
+    r.onload=function(){
+      var d;
+      try{ d=JSON.parse(r.result); }catch(e){ alert('الملف مش مقروء — اتأكد إنه ملف النسخة الاحتياطية.'); return; }
+      if(!d || d.app!=='googl' || !d.data || typeof d.data!=='object'){ alert('الملف ده مش نسخة احتياطية من البرنامج.'); return; }
+      if(!d.summary){ d.summary=guess(d); }
+      showRestore(d, f.name);
+    };
+    r.readAsText(f);
+    try{ inp.value=''; }catch(e){}
+  }
+  function guess(d){
+    var g={items:0,invoices:0,contacts:0,movements:0,sales:0,due:0};
+    try{
+      g.items=(d.data['googl_items_v1']||[]).length;
+      g.invoices=(d.data['googl_invoices_v1']||[]).length;
+      g.contacts=(d.data['googl_contacts_v1']||[]).length;
+      g.movements=(d.data['googl_shop_v1']||[]).length;
+      (d.data['googl_invoices_v1']||[]).forEach(function(v){ g.sales+=(+v.total||0); g.due+=Math.max(0,(+v.total||0)-(+v.paid||0)); });
+    }catch(e){}
+    return g;
+  }
+
+  /* ---------- what he sees on the settings screen ---------- */
+  function paintLast(){
+    var card=$('bkLast');
+    if(!card){
+      var anchor=$('imp');
+      if(!anchor) return;
+      var host=anchor.closest('.card');
+      if(!host) return;
+      card=document.createElement('p');
+      card.id='bkLast';
+      card.className='bk-last';
+      host.appendChild(card);
+    }
+    var last=null;
+    try{ last=JSON.parse(localStorage.getItem(LAST)||'null'); }catch(e){}
+    if(!last){ card.className='bk-last old'; card.textContent='لسه مأخدتش ولا نسخة احتياطية. نزّل واحدة دلوقتى.'; return; }
+    var days=99;
+    try{ days=Math.floor((Date.now()-new Date(last.at).getTime())/86400000); }catch(e){}
+    var txt='آخر نسخة: '+last.date+' ('+(days===0?'النهاردة':days===1?'إمبارح':days+' يوم')+')'
+      +(last.summary?(' · '+last.summary.items+' صنف، '+last.summary.invoices+' فاتورة'):'');
+    card.className='bk-last'+(days>=7?' old':'');
+    card.textContent=txt+(days>=7?' — بقالك فترة، اعمل نسخة جديدة.':'');
+  }
+
+  window.exportData=exportData;
+  window.importData=importData;
+
+  function start(){
+    paintLast();
+    setTimeout(paintLast,1200);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+
+  window.__backup=function(){ var c=collect(); return c.summary; };
 })();
 
 </script>
