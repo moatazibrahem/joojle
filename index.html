@@ -351,6 +351,37 @@ tr.bill-open:hover td{background:#F4F8F4}
   .bv-form{grid-template-columns:1fr}
   #billView{padding:10px}
 }
+
+/* ===== v38: payment methods ===== */
+.pay-box{margin:14px 0 0;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#FBFCFA}
+.pay-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.pay-head b{flex:1;font-size:13px;color:var(--green)}
+.pay-head button{font-family:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;font-size:12px;cursor:pointer}
+.pay-row{display:grid;grid-template-columns:1.1fr 1fr 1.1fr auto;gap:7px;align-items:center;margin-bottom:7px}
+.pay-row select,.pay-row input{width:100%;padding:9px 9px;font-size:14px;border:1px solid #DDE1DA;border-radius:9px;background:#fff}
+.pay-row input[data-ref]{font-size:12.5px}
+.pay-row button{font-family:inherit;border:1px solid #F0CFCB;background:#FFF6F5;color:#C0392B;border-radius:9px;
+  width:32px;height:34px;font-size:16px;line-height:1;cursor:pointer}
+.pay-sum{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:4px}
+.pay-sum b{color:var(--green)}
+.pay-sum .pay-due b{color:#B4552F}
+.pay-sum .pay-ok{color:#0B7A4B;font-weight:700}
+.pay-sum em{font-style:normal;color:#7C8B84}
+.pay-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:6px}
+.pay-stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.pay-stat span{display:block;font-size:12px;color:var(--muted)}
+.pay-stat b{display:block;font-size:16px;color:var(--green);margin-top:3px}
+.bv-pay{display:flex;justify-content:space-between;gap:10px;background:#F6F8F4;border-radius:11px;padding:9px 11px;margin:0 0 12px;font-size:12.5px}
+.bv-pay span{color:var(--muted)}
+.bv-pay b{color:var(--green)}
+@media(max-width:520px){
+  .pay-row{grid-template-columns:1fr 1fr auto;grid-template-areas:"m amt x" "ref ref ref";gap:6px}
+  .pay-row.noref{grid-template-areas:"m amt x"}
+  .pay-row select{grid-area:m}
+  .pay-row input[data-amt]{grid-area:amt}
+  .pay-row input[data-ref]{grid-area:ref}
+  .pay-row button{grid-area:x;width:40px}
+}
 </style>
 </head>
 <body>
@@ -6223,7 +6254,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='37';
+  var BUILD='38';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -7006,6 +7037,7 @@ window.v27={open:openEditor,img:function(v,style){
       +'<div class="bv-tot"><div><span>الإجمالي</span><b>'+num(v.total)+' ج</b></div>'
       +'<div><span>المدفوع</span><b>'+num(v.paid)+' ج</b></div>'
       +'<div><span>الباقي</span><b class="'+(rest>0.001?'due':'ok')+'">'+num(rest)+' ج</b></div></div>'
+      +((typeof window.payText==='function'&&window.payText(v))?('<div class="bv-pay"><span>الدفع</span><b>'+esc(window.payText(v))+'</b></div>'):'')
       +'<div class="bv-acts"><button type="button" class="bv-main" id="bvEdit">تعديل</button>'
       +'<button type="button" class="bv-alt" id="bvPrint">طباعة</button></div>'
     );
@@ -7127,6 +7159,7 @@ window.v27={open:openEditor,img:function(v,style){
     var known=false, sum=0, miss=false;
     good.forEach(function(l){ if(l.pf===null||l.pf===undefined){ miss=true; return; } known=true; sum+=l.pf; });
     v.profit=known?r2(sum):null;
+    try{ if(typeof window.paySync==='function') window.paySync(v); }catch(e){}
     saveInvs();
 
     /* the sale in the accounts follows the invoice */
@@ -7166,6 +7199,366 @@ window.v27={open:openEditor,img:function(v,style){
     return {draft:d?{cust:d.cust,lines:d.lines.length,total:d.total}:null,
       invoices:invs().length, editing:editing};
   };
+})();
+
+</script>
+
+<script>
+/* ===== v38: how the money came in =====
+   كاش، محافظ إلكترونية (فودافون كاش / إنستاباي / اتصالات كاش / أورنج كاش،
+   ويقدر يضيف أو يغيّر أسماءها من الإعدادات)، فيزا، والباقي آجل.
+   The sale can be split across methods; whatever is not covered stays آجل.
+   The methods print on the invoice, and التقارير totals what came in by each. */
+(function(){
+  var SKEY='googl_settings_v1';
+  var VKEY='googl_invoices_v1';
+  var DEFAULT_WALLETS=['فودافون كاش','إنستاباي','اتصالات كاش','أورنج كاش'];
+  var rows=[];          /* [{m:'cash'|'visa'|'w:<name>', amt:0, ref:''}] */
+
+  function $(id){ return document.getElementById(id); }
+  function r2(x){ return Math.round((+x||0)*100)/100; }
+  function num(x){ return (Math.round((+x||0)*100)/100).toLocaleString('en-US'); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function invs(){ return window.invoices||[]; }
+  function settings(){ try{ return window.SET||{}; }catch(e){ return {}; } }
+  function wallets(){
+    var w=settings().wallets;
+    if(!w || !w.length) return DEFAULT_WALLETS.slice();
+    return w.slice();
+  }
+  function label(m){
+    if(!m) return 'كاش';
+    if(m==='cash') return 'كاش';
+    if(m==='visa') return 'فيزا';
+    if(m==='credit') return 'آجل';
+    if(String(m).indexOf('w:')===0) return String(m).slice(2);
+    return String(m);
+  }
+  function isWallet(m){ return String(m||'').indexOf('w:')===0; }
+
+  /* ---------- the block on فاتورة جديدة ---------- */
+  function methodsHtml(sel){
+    var h='';
+    h+='<option value="cash"'+(sel==='cash'?' selected':'')+'>كاش</option>';
+    wallets().forEach(function(w){
+      var v='w:'+w;
+      h+='<option value="'+esc(v)+'"'+(sel===v?' selected':'')+'>'+esc(w)+'</option>';
+    });
+    h+='<option value="visa"'+(sel==='visa'?' selected':'')+'>فيزا</option>';
+    return h;
+  }
+  function paidField(){ return $('f_paid'); }
+  function totalNow(){
+    var t=0;
+    (window.fLines||[]).forEach(function(l){ t+=(+l.qty||0)*(+l.price||0); });
+    return r2(t);
+  }
+  function rowsSum(){ var s=0; rows.forEach(function(r){ s+=(+r.amt||0); }); return r2(s); }
+
+  function drawRows(){
+    var host=$('payRows'); if(!host) return;
+    host.innerHTML='';
+    rows.forEach(function(r,i){
+      var d=document.createElement('div');
+      d.className='pay-row';
+      d.innerHTML='<select data-m="'+i+'">'+methodsHtml(r.m)+'</select>'
+        +'<input data-amt="'+i+'" type="number" inputmode="decimal" min="0" step="0.5" value="'+(+r.amt||0)+'">'
+        +'<input data-ref="'+i+'" type="text" placeholder="رقم العملية (اختياري)" value="'+esc(r.ref||'')+'">'
+        +'<button type="button" data-x="'+i+'" aria-label="حذف">×</button>';
+      host.appendChild(d);
+    });
+    host.querySelectorAll('[data-m]').forEach(function(el){
+      el.onchange=function(){
+        var i=+this.getAttribute('data-m');
+        rows[i].m=this.value;
+        var rowEl=this.closest('.pay-row');
+        var need=isWallet(this.value)||this.value==='visa';
+        var ref=rowEl?rowEl.querySelector('[data-ref]'):null;
+        if(ref) ref.style.display=need?'':'none';
+        if(rowEl) rowEl.classList.toggle('noref',!need);
+        syncPaid(); drawSum();
+      };
+    });
+    host.querySelectorAll('[data-amt]').forEach(function(el){
+      el.oninput=function(){ rows[+this.getAttribute('data-amt')].amt=+this.value||0; syncPaid(); drawSum(); };
+    });
+    host.querySelectorAll('[data-ref]').forEach(function(el){
+      el.oninput=function(){ rows[+this.getAttribute('data-ref')].ref=this.value; };
+    });
+    host.querySelectorAll('[data-x]').forEach(function(el){
+      el.onclick=function(){
+        var i=+this.getAttribute('data-x');
+        rows.splice(i,1);
+        if(!rows.length) rows.push({m:'cash',amt:0,ref:''});
+        drawRows(); syncPaid(); drawSum();
+      };
+    });
+    host.querySelectorAll('.pay-row').forEach(function(rowEl,i){
+      var need=isWallet(rows[i] && rows[i].m)||(rows[i]&&rows[i].m==='visa');
+      var ref=rowEl.querySelector('[data-ref]');
+      if(ref) ref.style.display=need?'':'none';
+      rowEl.classList.toggle('noref',!need);
+    });
+    drawSum();
+  }
+  function drawSum(){
+    var el=$('paySum'); if(!el) return;
+    var t=totalNow(), paid=rowsSum(), due=r2(t-paid);
+    var parts=rows.filter(function(r){ return (+r.amt||0)>0; }).map(function(r){ return label(r.m)+' '+num(r.amt); });
+    var right='';
+    if(t>0.001){
+      right=(due>0.001?'<span class="pay-due">آجل: <b>'+num(due)+' ج</b></span>':'<span class="pay-ok">مدفوعة بالكامل</span>');
+    }
+    el.innerHTML='<span>مدفوع: <b>'+num(paid)+' ج</b>'+(parts.length?' <em>('+parts.join(' + ')+')</em>':'')+'</span>'+right;
+  }
+  function syncPaid(){
+    var f=paidField();
+    if(f) f.value=rowsSum();
+  }
+  function normaliseFromPaid(){
+    var f=paidField();
+    var paid=r2(f?+f.value||0:0);
+    if(rowsSum()===paid && rows.length) return;
+    var m='cash';
+    var pt=$('f_paytype');
+    if(pt && pt.value==='credit'){ m='cash'; }
+    if(rows.length===1) rows[0].amt=paid;
+    else rows=[{m:rows[0]?rows[0].m:m, amt:paid, ref:rows[0]?rows[0].ref:''}];
+    drawRows();
+  }
+
+  function buildBlock(){
+    var pay=$('f_paytype');
+    if(!pay || $('payBox')) return;
+    var anchor=pay.closest('.row3')||pay.parentNode.parentNode;
+    var box=document.createElement('div');
+    box.id='payBox';
+    box.className='pay-box';
+    box.innerHTML='<div class="pay-head"><b>طريقة الدفع</b><button type="button" id="payAdd">+ تقسيم الدفع</button></div>'
+      +'<div id="payRows"></div><div class="pay-sum" id="paySum"></div>';
+    if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    else document.querySelector('#tab-bill .card').appendChild(box);
+    $('payAdd').onclick=function(){
+      var last=rows[rows.length-1]||{m:'cash',amt:0};
+      var t=totalNow(), paid=rowsSum();
+      var left=r2(t-paid);
+      rows.push({m:'cash', amt: left>0?left:0, ref:''});
+      drawRows(); syncPaid();
+    };
+    if(!rows.length){
+      var f=paidField();
+      rows=[{m:'cash', amt:f?+f.value||0:0, ref:''}];
+    }
+    drawRows();
+    /* typing in «مدفوع الآن» or changing نقدي/آجل keeps the split in step */
+    if(paidField() && !paidField().__payHooked){
+      paidField().__payHooked=true;
+      paidField().addEventListener('input',function(){ normaliseFromPaid(); });
+    }
+    if(pay && !pay.__payHooked){
+      pay.__payHooked=true;
+      pay.addEventListener('change',function(){ setTimeout(normaliseFromPaid,0); });
+    }
+  }
+
+  /* the sale is saved by the app: stamp how it was paid onto the invoice */
+  function stamp(){
+    var arr=invs();
+    var v=arr[arr.length-1];
+    if(!v) return;
+    var paid=r2(+v.paid||0);
+    var clean=rows.filter(function(r){ return (+r.amt||0)>0; })
+      .map(function(r){ return {m:r.m, amt:r2(r.amt), ref:String(r.ref||'').trim()}; });
+    var sum=0; clean.forEach(function(p){ sum+=p.amt; });
+    if(Math.abs(r2(sum)-paid)>0.01){
+      clean=[{m:'cash', amt:paid, ref:''}];
+    }
+    v.pay=clean;
+    v.due=r2((+v.total||0)-paid);
+    try{ localStorage.setItem(VKEY, JSON.stringify(arr)); }catch(e){}
+    try{ if(typeof window.saveInvoices==='function') window.saveInvoices(); }catch(e){}
+  }
+  var _sb=window.saveBill;
+  if(typeof _sb==='function'){
+    window.saveBill=function(){
+      var before=invs().length;
+      var r=_sb.apply(this,arguments);
+      try{ if(invs().length>before) stamp(); }catch(e){}
+      try{ setTimeout(function(){ rows=[{m:'cash',amt:0,ref:''}]; drawRows(); drawSum(); refreshRep(); },50); }catch(e){}
+      return r;
+    };
+  }
+
+  /* ---------- what the invoice says ---------- */
+  function payText(v){
+    var parts=[];
+    var pay=(v&&v.pay&&v.pay.length)?v.pay:null;
+    if(pay){ pay.forEach(function(p){ parts.push(label(p.m)+' '+num(p.amt)); }); }
+    else if(+v.paid>0){ parts.push('كاش '+num(v.paid)); }
+    var paid=0; if(pay){ pay.forEach(function(p){ paid+=+p.amt||0; }); } else paid=+v.paid||0;
+    var due=r2((+v.total||0)-paid);
+    if(due>0.001) parts.push('آجل '+num(due));
+    return parts.join(' · ');
+  }
+  function refText(v){
+    var refs=[];
+    ((v&&v.pay)||[]).forEach(function(p){ if(p.ref) refs.push(label(p.m)+': '+p.ref); });
+    return refs.join(' · ');
+  }
+
+  /* print: the payment line belongs on the copy the customer takes */
+  var _pi=window.printInvoice;
+  if(typeof _pi==='function'){
+    window.printInvoice=function(id){
+      var v=null; invs().forEach(function(x){ if(String(x.id)===String(id)) v=x; });
+      var origPrint=window.print;
+      var done=false;
+      function inject(){
+        if(done) return; done=true;
+        try{
+          var rec=$('receipt'); if(!rec || !v) return;
+          var t=payText(v), rf=refText(v);
+          if(!t) return;
+          var d=document.createElement('div');
+          d.className='r-tot';
+          d.innerHTML='<span>طريقة الدفع</span><b>'+esc(t)+'</b>';
+          var foot=rec.querySelector('.r-foot');
+          if(foot) rec.insertBefore(d, foot); else rec.appendChild(d);
+          if(rf){
+            var d2=document.createElement('div');
+            d2.className='r-meta';
+            d2.style.textAlign='right';
+            d2.textContent='رقم العملية: '+rf;
+            if(foot) rec.insertBefore(d2, foot); else rec.appendChild(d2);
+          }
+        }catch(e){}
+      }
+      window.print=function(){ inject(); return origPrint.apply(window,arguments); };
+      try{ return _pi.apply(this,arguments); }
+      finally{ setTimeout(function(){ window.print=origPrint; },0); }
+    };
+  }
+
+  /* ---------- reports: what came in by each method ---------- */
+  function collect(from,to){
+    var out={};
+    invs().forEach(function(v){
+      var d=String(v.date||'');
+      if(d<from || d>to) return;
+      var paid=0;
+      if(v.pay && v.pay.length){
+        v.pay.forEach(function(p){ var k=p.m||'cash'; out[k]=r2((out[k]||0)+(+p.amt||0)); paid+=(+p.amt||0); });
+      } else {
+        out.cash=r2((out.cash||0)+(+v.paid||0)); paid=+v.paid||0;
+      }
+      var due=r2((+v.total||0)-paid);
+      if(due>0.001) out.credit=r2((out.credit||0)+due);
+    });
+    return out;
+  }
+  function gridFor(id,labelText,totals){
+    var el=$(id); if(!el) return;
+    var order=['cash'];
+    wallets().forEach(function(w){ order.push('w:'+w); });
+    order.push('visa'); order.push('credit');
+    var html='';
+    order.forEach(function(m){
+      var amt=totals[m];
+      if(!amt && m!=='cash') return;
+      html+='<div class="pay-stat"><span>'+esc(label(m))+'</span><b>'+num(amt||0)+' ج</b></div>';
+    });
+    el.innerHTML=html||'<div class="pay-stat"><span>مفيش تحصيل</span><b>0 ج</b></div>';
+  }
+  function ensureRep(){
+    var rep=$('tab-rep'); if(!rep || $('payRep')) return;
+    var sec=document.createElement('div');
+    sec.id='payRep';
+    sec.innerHTML='<div class="sec">التحصيل حسب طريقة الدفع</div>'
+      +'<div class="pay-grid" id="payToday"></div>'
+      +'<div class="sec">الشهر ده</div>'
+      +'<div class="pay-grid" id="payMonth"></div>';
+    var anchor=$('rep-debt');
+    if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(sec, anchor.nextSibling);
+    else rep.appendChild(sec);
+  }
+  function refreshRep(){
+    try{
+      ensureRep();
+      var t=(typeof window.today==='function'?window.today():new Date().toISOString().slice(0,10));
+      var m=t.slice(0,7);
+      gridFor('payToday','النهاردة',collect(t,t));
+      gridFor('payMonth','الشهر',collect(m+'-01',m+'-31'));
+    }catch(e){}
+  }
+  var _go=window.go;
+  if(typeof _go==='function'){
+    window.go=function(){
+      var r=_go.apply(this,arguments);
+      try{ setTimeout(refreshRep,60); }catch(e){}
+      return r;
+    };
+  }
+
+  /* ---------- settings: his own wallet names ---------- */
+  function settingsField(){
+    var paper=$('st_paper');
+    if(!paper || $('st_wallets')) return;
+    var rowEl=paper.closest('.row');
+    if(!rowEl) return;
+    var d=document.createElement('div');
+    d.className='row';
+    d.innerHTML='<div><label>المحافظ الإلكترونية (افصل بينها بفاصلة)</label>'
+      +'<input id="st_wallets" placeholder="فودافون كاش، إنستاباي، اتصالات كاش، أورنج كاش"></div><div></div>';
+    rowEl.parentNode.insertBefore(d, rowEl.nextSibling);
+    var w=settings().wallets;
+    $('st_wallets').value=(w&&w.length?w:DEFAULT_WALLETS).join('، ');
+  }
+  var _ss=window.saveSettings;
+  if(typeof _ss==='function'){
+    window.saveSettings=function(){
+      try{
+        var el=$('st_wallets');
+        if(el){
+          var parts=String(el.value||'').split(/[,،\n]/).map(function(s){ return s.trim(); }).filter(Boolean);
+          var set=window.SET||{};
+          set.wallets=parts.length?parts:DEFAULT_WALLETS.slice();
+          try{ localStorage.setItem(SKEY, JSON.stringify(set)); }catch(e){}
+        }
+      }catch(e){}
+      var r=_ss.apply(this,arguments);
+      try{ buildBlock(); drawRows(); }catch(e){}
+      return r;
+    };
+  }
+
+  function start(){
+    buildBlock();
+    settingsField();
+    ensureRep();
+    refreshRep();
+    [300,800,1500,3000,5000].forEach(function(ms){
+      setTimeout(function(){ buildBlock(); settingsField(); refreshRep(); },ms);
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+
+  /* used by the invoice editor when the paid amount changes */
+  window.paySync=function(v){
+    if(!v) return;
+    var paid=r2(+v.paid||0);
+    if(v.pay && v.pay.length){
+      var sum=0; v.pay.forEach(function(p){ sum+=+p.amt||0; });
+      if(Math.abs(r2(sum)-paid)>0.01){
+        v.pay=[{m:v.pay[0].m||'cash', amt:paid, ref:v.pay[0].ref||''}];
+      }
+    } else if(paid>0){
+      v.pay=[{m:'cash', amt:paid, ref:''}];
+    }
+    v.due=r2((+v.total||0)-paid);
+  };
+  window.payText=payText;
+  window.__pay=function(){ return {rows:rows, sum:rowsSum(), total:totalNow(), wallets:wallets()}; };
 })();
 
 </script>
