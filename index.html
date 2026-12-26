@@ -288,6 +288,9 @@ td.ivx-tap:active{background:#F1F6F2}
 
 /* ===== v34: version line in the exit question ===== */
 .ivc-ver{margin:10px 0 0;text-align:center;font-size:11px;color:#9AA6A0;letter-spacing:.4px}
+
+/* ===== v35: build number under the login card ===== */
+.lock-ver{margin:14px 0 0;text-align:center;font-size:11px;color:#A9B5AE;letter-spacing:.4px}
 </style>
 </head>
 <body>
@@ -6144,24 +6147,31 @@ window.v27={open:openEditor,img:function(v,style){
 </script>
 
 <script>
-/* ===== v34: the back button never leaves the app =====
-   v32 only caught back when the app had pushed a history entry for a screen
-   change made through go(). Anything else — a sheet opened over the screen,
-   a screen reached another way — left the browser on its last entry, and back
-   closed the whole app. Now:
-     • one spare history entry is always kept, so there is always something to
-       go back to and the browser never reaches the app's exit;
-     • back closes whatever sheet is open first (saving the edit in it), then
-       walks back through the screens, and only at الرئيسية asks «هل تود الخروج؟»;
-     • state is saved before the question appears. */
+/* ===== v35: the back button never leaves the app =====
+   v32/v34 relied on pushing one history entry per screen change. On his handset
+   a back press still closed the app: an installed app can pop straight past the
+   entries the page pushed, and a fast swipe can pop several at once. This build
+   stops trusting that:
+     • the app always sits on top of a buffer of spare history entries (4), so a
+       back press lands on a spare, never on the app's exit;
+     • every back press is caught and immediately puts a fresh spare underneath
+       before anything else happens;
+     • a watchdog restores the spare if anything (a long swipe, a restored tab,
+       the browser itself) eats it;
+     • navigation is driven by the app's own stack: back closes the open sheet
+       first (saving the edit in it), then walks the screens he came through,
+       and only at الرئيسية asks «هل تود الخروج؟»;
+     • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='34';
-  var stack=['dash'], silent=false;
+  var BUILD='35';
+  var SPARES=4;
+  var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
-  var snaps={}, seen={}, pushes=0;
+  var snaps={}, seen={};
 
   function $(id){ return document.getElementById(id); }
-  function push(){ try{ history.pushState({joojle:++pushes},''); }catch(e){} }
+  function mine(st){ return !!(st && st.joojle); }
+  function push(){ try{ history.pushState({joojle:++pushes},''); return true; }catch(e){ return false; } }
   function tab(){
     var s=document.querySelector('.wrap > section:not(.hide)');
     return s ? s.id.replace(/^tab-/,'') : null;
@@ -6182,14 +6192,13 @@ window.v27={open:openEditor,img:function(v,style){
     var t=tab();
     if(!t) return;
     if(silent){ stack[stack.length-1]=t; return; }
-    if(t!==stack[stack.length-1]){ stack.push(t); push(); }
+    if(t!==stack[stack.length-1]){ stack.push(t); }
   }
 
   /* ---------- sheets ---------- */
   function fields(el){ return el.querySelectorAll('input,select,textarea'); }
   function snapshot(el){
-    var o={};
-    var f=fields(el);
+    var o={}, f=fields(el);
     for(var i=0;i<f.length;i++){ o[f[i].id||('i'+i)]=f[i].value; }
     snaps[el.id]=o;
   }
@@ -6243,17 +6252,13 @@ window.v27={open:openEditor,img:function(v,style){
     for(var i=0;i<LAYERS.length;i++){
       var id=LAYERS[i], el=$(id);
       if(el && !onScreen(el)) el=null;
-      if(el && !seen[id]){
-        seen[id]=1; snapshot(el);
-        if(!silent) push();
-      } else if(!el && seen[id]){
-        delete seen[id]; delete snaps[id];
-      }
+      if(el && !seen[id]){ seen[id]=1; snapshot(el); }
+      else if(!el && seen[id]){ delete seen[id]; delete snaps[id]; }
     }
   }
 
   /* ---------- the exit question ---------- */
-  function closeAsk(){ var w=$('ivcWrap'); if(w && w.parentNode) w.parentNode.removeChild(w); }
+  function closeAsk(){ var w=$('ivcWrap'); if(w && w.parentNode) w.parentNode.removeChild(w); askOpen=false; }
   function saveEverything(){
     var el=topLayer();
     if(el) flush(el);
@@ -6272,38 +6277,51 @@ window.v27={open:openEditor,img:function(v,style){
       +'<p class="ivc-ver">نسخة '+BUILD+'</p>'
       +'</div>';
     document.body.appendChild(w);
-    document.getElementById('ivc-no').onclick=function(){ closeAsk(); push(); };
+    askOpen=true;
+    document.getElementById('ivc-no').onclick=function(){ closeAsk(); };
     document.getElementById('ivc-yes').onclick=function(){
       saveEverything();
       closeAsk();
       try{ sessionStorage.removeItem('googl_in'); sessionStorage.removeItem('googl_in_v2'); }catch(e){}
       try{ location.reload(); }catch(e){}
     };
-    w.addEventListener('click',function(e){ if(e.target===w){ closeAsk(); push(); } });
+    w.addEventListener('click',function(e){ if(e.target===w){ closeAsk(); } });
   }
 
   /* ---------- back ---------- */
   window.addEventListener('popstate',function(){
-    if(lockVisible()){ push(); return; }
-    if($('ivcWrap')){ closeAsk(); push(); return; }
+    push();                                  /* a fresh spare, first thing */
+    if(lockVisible()) return;
+    if($('ivcWrap')){ closeAsk(); return; }
     var g=window.__joojleBackGuards;
     if(g && g.length){
       for(var i=g.length-1;i>=0;i--){
         if(typeof g[i]==='function'){
-          try{ if(g[i]()){ push(); return; } }catch(e){}
+          try{ if(g[i]()) return; }catch(e){}
         }
       }
     }
     var lay=topLayer();
-    if(lay){ closeLayer(lay); push(); return; }
+    if(lay){ closeLayer(lay); return; }
     if(stack.length>1){
       stack.pop();
       goQuiet(stack[stack.length-1]);
-      push();
       return;
     }
-    push();
     askExit();
+  });
+
+  /* keep the spare alive whatever the browser did with the last entry */
+  setInterval(function(){
+    try{
+      if(!mine(history.state)) push();
+    }catch(e){}
+  },900);
+
+  /* never lose what he was typing, even if the app does get closed */
+  window.addEventListener('pagehide',function(){ try{ saveEverything(); }catch(e){} });
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='hidden'){ try{ saveEverything(); }catch(e){} }
   });
 
   /* ---------- logo, خروج, screen changes ---------- */
@@ -6333,7 +6351,19 @@ window.v27={open:openEditor,img:function(v,style){
     }
     var t=tab();
     if(t) stack[stack.length-1]=t;
-    if(!wire.__pushed){ wire.__pushed=true; push(); }
+    if(!wire.__init){
+      wire.__init=true;
+      for(var i=0;i<SPARES;i++) push();
+    }
+    /* the build number, so there is no doubt which copy his phone is running */
+    var card=document.querySelector('.lockcard');
+    if(card && !document.getElementById('lockVer')){
+      var p=document.createElement('p');
+      p.id='lockVer';
+      p.className='lock-ver';
+      p.textContent='نسخة '+BUILD;
+      card.appendChild(p);
+    }
   }
 
   function start(){
@@ -6346,8 +6376,12 @@ window.v27={open:openEditor,img:function(v,style){
   else start();
   setTimeout(wire,400);
   setTimeout(wire,1500);
+  setTimeout(wire,3500);
   window.__joojleBuild=BUILD;
-  window.__joojleState=function(){ return {stack:stack.slice(), layers:LAYERS.filter(function(id){ return onScreen($(id)); })}; };
+  window.__joojleDiag=function(){
+    return {build:BUILD, state:history.state, length:history.length, stack:stack.slice(),
+      layers:LAYERS.filter(function(id){ return onScreen($(id)); })};
+  };
 })();
 
 </script>
