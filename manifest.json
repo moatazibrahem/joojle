@@ -4,7 +4,7 @@
   "description": "برنامج إدارة المحل: مبيعات، فواتير، مخزون، عملاء وحسابات.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./?v=40&src=pwa",
+  "start_url": "./?v=41&src=pwa",
   "scope": "./",
   "id": "./",
   "display": "standalone",
