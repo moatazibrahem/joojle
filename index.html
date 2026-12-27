@@ -6283,7 +6283,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='42';
+  var BUILD='43';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -8781,6 +8781,181 @@ window.v27={open:openEditor,img:function(v,style){
   setTimeout(function(){ navLink(); tile(); },600);
   setTimeout(function(){ navLink(); tile(); },2000);
   window.shfRender=render;
+})();
+</script>
+<script>
+/* ===== v43: الخصم على الفاتورة =====
+   He knocks money off at the counter. The discount is taken off the invoice
+   total, off what he is owed, and off the profit of that sale — and it shows
+   on the printed receipt as «قبل الخصم / الخصم / الإجمالي», which is what the
+   customer expects to see. Cost and profit still never appear on paper. */
+(function(){
+  function $(id){ return document.getElementById(id); }
+  function r2(x){ return Math.round((+x||0)*100)/100; }
+  function num(x){ return r2(x).toLocaleString('en-US'); }
+  function invoices(){ return window.invoices||[]; }
+  function invById(id){
+    var a=invoices();
+    for(var i=0;i<a.length;i++){ if(String(a[i].id)===String(id)) return a[i]; }
+    return null;
+  }
+  function grossNow(){
+    var el=$('f_total');
+    if(!el) return 0;
+    return +String(el.textContent||'0').replace(/[^0-9.\-]/g,'')||0;
+  }
+  function discValue(gross){
+    var inp=$('f_disc'); if(!inp) return 0;
+    var v=+inp.value||0;
+    if(v<=0) return 0;
+    var kind=$('f_disc_type') ? $('f_disc_type').value : 'amt';
+    var d = (kind==='pct') ? (gross*v/100) : v;
+    d=r2(d);
+    if(d>gross) d=r2(gross);
+    return d;
+  }
+  function paint(){
+    var g=grossNow(), d=discValue(g);
+    var el=$('f_net');
+    if(el) el.textContent=num(r2(g-d));
+  }
+  function toast(msg){
+    var t=$('disc-toast');
+    if(!t){ t=document.createElement('div'); t.id='disc-toast'; document.body.appendChild(t); }
+    t.textContent=msg; t.className='on';
+    clearTimeout(t._tm); t._tm=setTimeout(function(){ t.className=''; },2400);
+  }
+
+  /* ---------- the field ---------- */
+  function build(){
+    var sec=$('tab-bill');
+    if(!sec || $('f_discRow')) return;
+    var totalRow=sec.querySelector('.total-row');
+    if(!totalRow) return;
+    totalRow.insertAdjacentHTML('afterend',
+      '<div id="f_discRow">'
+      +'<div><label>خصم على الفاتورة</label><div class="disc-in">'
+      +'<select id="f_disc_type"><option value="amt">جنيه</option><option value="pct">%</option></select>'
+      +'<input id="f_disc" type="number" min="0" step="1" value="0" inputmode="decimal">'
+      +'</div></div>'
+      +'<div><label>الإجمالي بعد الخصم</label><div class="disc-net" id="f_net">0</div></div>'
+      +'</div>');
+
+    var st=document.createElement('style');
+    st.id='discount43';
+    st.textContent=[
+      '#f_discRow{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end;margin:6px 0 16px}',
+      '.disc-in{display:flex;gap:8px}',
+      '.disc-in select{width:88px;flex:0 0 auto;padding:12px 8px}',
+      '.disc-in input{flex:1;min-width:0}',
+      '.disc-net{background:#F7F9F6;border:1px solid #E9EDE9;border-radius:10px;padding:12px 13px;font-size:19px;font-weight:bold;color:#0B3D2E}',
+      '#disc-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:9900;background:#0B3D2E;color:#fff;padding:11px 18px;border-radius:11px;font-family:inherit;font-size:14px;box-shadow:0 10px 26px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .18s}',
+      '#disc-toast.on{opacity:1}'
+    ].join('\n');
+    document.head.appendChild(st);
+
+    $('f_disc').addEventListener('input',paint);
+    $('f_disc_type').addEventListener('change',paint);
+    paint();
+  }
+
+  /* keep the net figure honest when he edits the lines */
+  var _ut=window.updTotal;
+  if(typeof _ut==='function'){
+    window.updTotal=function(){
+      var r=_ut.apply(this,arguments);
+      try{ paint(); }catch(e){}
+      return r;
+    };
+  }
+
+  /* ---------- applying it ---------- */
+  var _sb=window.saveBill;
+  if(typeof _sb==='function'){
+    window.saveBill=function(){
+      var before=invoices().length;
+      var gross=grossNow();
+      var disc=discValue(gross);
+      var res=_sb.apply(this,arguments);
+      try{
+        var a=invoices();
+        if(a.length>before && disc>0){
+          var v=a[a.length-1];
+          var net=r2(Math.max(0,(+v.total||0)-disc));
+          v.gross=r2(+v.total||0);
+          v.disc=disc;
+          v.total=net;
+          if(String(v.paytype||'cash')==='cash'){ v.paid=net; }
+          else if((+v.paid||0)>net){ v.paid=net; }
+          if(v.pay && v.pay.length){
+            var left=disc;
+            for(var k=v.pay.length-1;k>=0 && left>0;k--){
+              var pp=v.pay[k], aa=+pp.amt||0, cut=Math.min(aa,left);
+              pp.amt=r2(aa-cut); left=r2(left-cut);
+            }
+            v.pay=v.pay.filter(function(pp){ return (+pp.amt||0)>0; });
+            if(!v.pay.length) v.pay=[{m:'cash', amt:net}];
+            var sp=0; v.pay.forEach(function(pp){ sp+=+pp.amt||0; });
+            v.paid=r2(sp);
+          }
+          if(v.profit!==null && v.profit!==undefined){ v.profit=r2((+v.profit||0)-disc); }
+          var db=window.db||[];
+          for(var i=db.length-1;i>=0;i--){
+            if(db[i] && db[i].type==='sale' && String(db[i].desc||'').indexOf('فاتورة ')===0){
+              db[i].amt=net; db[i].price=net;
+              if(db[i].profit!==null && db[i].profit!==undefined) db[i].profit=r2((+db[i].profit||0)-disc);
+              break;
+            }
+          }
+          try{ window.saveInvoices(); }catch(e){}
+          try{ if(typeof window.save==='function') window.save(); }catch(e){}
+          try{ if(typeof window.render==='function') window.render(); }catch(e){}
+          try{ if(typeof window.renderBills==='function') window.renderBills(); }catch(e){}
+          toast('اتخصم '+num(disc)+' جنيه من الفاتورة');
+        }
+      }catch(e){}
+      try{
+        if($('f_disc')) $('f_disc').value=0;
+        if($('f_disc_type')) $('f_disc_type').value='amt';
+        paint();
+      }catch(e){}
+      return res;
+    };
+  }
+
+  /* ---------- the printed receipt ---------- */
+  var _pi=window.printInvoice;
+  if(typeof _pi==='function'){
+    window.printInvoice=function(id){
+      window.__discInv=id;
+      return _pi.apply(this,arguments);
+    };
+  }
+  var _print=window.print;
+  window.print=function(){
+    try{
+      var id=window.__discInv;
+      var v=id!==undefined ? invById(id) : null;
+      var disc=v ? (+v.disc||0) : 0;
+      if(disc>0){
+        var rec=$('receipt');
+        var rows=rec ? rec.querySelectorAll('.r-tot') : [];
+        if(rows.length && !rec.getAttribute('data-disc')){
+          rec.setAttribute('data-disc','1');
+          rows[0].insertAdjacentHTML('beforebegin',
+            '<div class="r-tot"><span>قبل الخصم</span><b>'+num(v.gross)+'</b></div>'
+            +'<div class="r-tot"><span>الخصم</span><b>-'+num(disc)+'</b></div>');
+        }
+      }
+    }catch(e){}
+    return _print.apply(this,arguments);
+  };
+
+  function start(){ try{ build(); paint(); }catch(e){} }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+  setTimeout(start,600);
+  setTimeout(start,2000);
 })();
 </script>
 </body>
