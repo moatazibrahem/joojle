@@ -6283,7 +6283,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='45';
+  var BUILD='46';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -9258,6 +9258,248 @@ window.v27={open:openEditor,img:function(v,style){
   setTimeout(start,700);
   setTimeout(start,2200);
   window.invNote={def:stored,prefill:function(){ prefill(true); }};
+})();
+</script>
+<script>
+/* ===== v46: تذكير العميل اللي عليه فلوس =====
+   The الآجل screen knew who owed what but there was no way to nudge them.
+   Each customer row gets «تذكير واتساب»: it opens WhatsApp with a ready
+   message — his name, what is left on him, the invoices behind it, and the
+   shop's name and number. Nothing is sent until he taps send in WhatsApp. */
+(function(){
+  var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+
+  function $(id){ return document.getElementById(id); }
+  function r2(x){ return Math.round((+x||0)*100)/100; }
+  function num(x){ return r2(x).toLocaleString('en-US'); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function invoices(){ return window.invoices||[]; }
+  function contacts(){ return window.contacts||[]; }
+  function shopName(){ try{ return (window.SET&&SET.shop)||'جوجل'; }catch(e){ return 'جوجل'; } }
+  function shopPhone(){ try{ return (window.SET&&SET.phone)||''; }catch(e){ return ''; } }
+  function norm(p){
+    var s=String(p==null?'':p).replace(/[^0-9+]/g,'').replace(/^\+/,'');
+    if(/^00/.test(s)) s=s.slice(2);
+    if(/^20/.test(s)) return s;
+    if(/^0/.test(s)) return '20'+s.slice(1);
+    if(s.length===10 && s.charAt(0)==='1') return '20'+s;
+    return s;
+  }
+  function niceDate(d){
+    var p=String(d||'').split('-');
+    if(p.length<3) return String(d||'');
+    return (+p[2])+' '+MONTHS[(+p[1])-1];
+  }
+  function restOf(v){ return r2(Math.max(0,(+v.total||0)-(+v.paid||0))); }
+  function openRows(name){
+    var out=[];
+    invoices().forEach(function(v){
+      if(String(v.cust||'—')!==name) return;
+      var rest=restOf(v);
+      if(rest>0.001) out.push({v:v, rest:rest});
+    });
+    out.sort(function(a,b){ return String(a.v.ts||a.v.date).localeCompare(String(b.v.ts||b.v.date)); });
+    return out;
+  }
+  function phoneOf(name, rows){
+    var s=String(name||'').trim();
+    var a=contacts();
+    for(var i=0;i<a.length;i++){ if(String(a[i].name||'').trim()===s && a[i].phone) return String(a[i].phone); }
+    for(var j=0;j<rows.length;j++){ var v=rows[j].v; if(v.cphone) return String(v.cphone); if(v.wa) return String(v.wa); }
+    return '';
+  }
+  function message(name, rows){
+    var total=0;
+    rows.forEach(function(r){ total+=r.rest; });
+    total=r2(total);
+    var L=[];
+    L.push('مساء الخير '+name+'،');
+    L.push('فاضل عليك في '+shopName()+' مبلغ '+num(total)+' جنيه.');
+    if(rows.length===1){
+      var v=rows[0].v;
+      L.push('عن فاتورة '+(v.no||'')+' بتاريخ '+niceDate(v.date||v.ts)+' — '+num(rows[0].rest)+' جنيه.');
+    } else {
+      L.push('عن '+rows.length+' فواتير:');
+      rows.slice(0,5).forEach(function(r){ L.push('• '+(r.v.no||'فاتورة')+' بتاريخ '+niceDate(r.v.date||r.v.ts)+' — '+num(r.rest)+' ج'); });
+      if(rows.length>5) L.push('• وكمان '+(rows.length-5)+' فاتورة تانية');
+    }
+    L.push('لو حبيت تحوّل أو تعدّي المحل في أي وقت.');
+    if(shopPhone()) L.push(shopName()+' — '+shopPhone());
+    return L.join('\n');
+  }
+  function remind(name){
+    var rows=openRows(name);
+    if(!rows.length){ alert('مفيش حاجة على '+name+' دلوقتي.'); return; }
+    var phone=phoneOf(name, rows);
+    if(!phone){
+      var entered=prompt('مفيش رقم تليفون لـ«'+name+'» في العملاء. اكتب الرقم عشان يتبعت عليه التذكير:', '');
+      if(entered===null) return;
+      phone=String(entered||'').trim();
+      if(!phone){ alert('مفيش رقم، فمش هينفع التذكير.'); return; }
+      var a=contacts();
+      for(var i=0;i<a.length;i++){
+        if(String(a[i].name||'').trim()===String(name).trim() && !a[i].phone){
+          a[i].phone=phone;
+          try{ if(typeof window.saveContacts==='function') window.saveContacts(); }catch(e){}
+          break;
+        }
+      }
+    }
+    var n=norm(phone);
+    if(!n){ alert('الرقم مش مفهوم: '+phone); return; }
+    var url='https://wa.me/'+n+'?text='+encodeURIComponent(message(name, rows));
+    try{ window.open(url,'_blank'); }catch(e){ location.href=url; }
+  }
+
+  /* the button on each customer row of الآجل */
+  function decorate(){
+    var host=$('cred-host'); if(!host) return;
+    var table=host.querySelector('table');
+    if(!table) return;
+    var rows=table.querySelectorAll('tbody tr');
+    for(var i=0;i<rows.length;i++){
+      var tr=rows[i];
+      var tds=tr.children;
+      if(!tds || tds.length<2) continue;
+      var pay=tr.querySelector('.payall');
+      if(!pay || pay.getAttribute('data-rem')==='1') continue;
+      pay.setAttribute('data-rem','1');
+      var k=pay.getAttribute('data-k')||'';
+      var b=document.createElement('button');
+      b.className='mini rem';
+      b.setAttribute('data-name',k);
+      b.textContent='تذكير واتساب';
+      b.style.cssText='margin-inline-start:6px;background:#128C4A;border-color:#128C4A;color:#fff';
+      b.addEventListener('click',function(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        remind(this.getAttribute('data-name'));
+      });
+      if(pay.parentNode) pay.parentNode.insertBefore(b, pay.nextSibling);
+    }
+  }
+
+  var _rc=window.renderCred;
+  if(typeof _rc==='function'){
+    window.renderCred=function(){
+      var r=_rc.apply(this,arguments);
+      try{ decorate(); }catch(e){}
+      return r;
+    };
+  }
+
+  var t=0;
+  function tick(){
+    t++;
+    try{ decorate(); }catch(e){}
+    if(t<8) setTimeout(tick,700);
+  }
+  function start(){ tick(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+  setTimeout(function(){ try{ decorate(); }catch(e){} },1500);
+  setTimeout(function(){ try{ decorate(); }catch(e){} },3500);
+  window.remindCustomer=remind;
+})();
+</script>
+
+<script>
+/* ===== v46b: the two small things =====
+   1) «المكسب المتوقع» in the invoice form was the number before the discount.
+      The profit patch owns that box, so this does not fight it: it adds one
+      line of its own under it with the margin after the discount, and takes
+      the line away again when the discount is cleared.
+   2) The old «عدد الحركات المسجلة» line on الإعدادات contradicts «آخر نسخة».
+      It was already hidden by CSS; this empties it too, so nothing can show it. */
+(function(){
+  function $(id){ return document.getElementById(id); }
+  function r2(x){ return Math.round((+x||0)*100)/100; }
+  function num(x){ return r2(x).toLocaleString('en-US'); }
+
+  function grossNow(){
+    var el=$('f_total'); if(!el) return 0;
+    return +String(el.textContent||'0').replace(/[^0-9.\-]/g,'')||0;
+  }
+  function discNow(){
+    var inp=$('f_disc'); if(!inp) return 0;
+    var v=+inp.value||0; if(v<=0) return 0;
+    var g=grossNow();
+    var kind=$('f_disc_type');
+    var d=(kind && kind.value==='pct') ? (g*v/100) : v;
+    d=r2(d); if(d>g) d=r2(g);
+    return d;
+  }
+  function baseMargin(){
+    var lines=window.fLines||[], items=window.items||[];
+    var tot=0, miss=false, any=false;
+    lines.forEach(function(l){
+      if(!l || !l.name || !((+l.qty||0)>0)) return;
+      any=true;
+      var it=null;
+      for(var i=0;i<items.length;i++){ if(String(items[i].name||'').trim()===String(l.name).trim()){ it=items[i]; break; } }
+      var b=it?(+it.buy||0):0;
+      if(!(b>0)){ miss=true; return; }
+      tot+=(+l.qty||0)*((+l.price||0)-b);
+    });
+    if(!any || miss) return null;
+    return r2(tot);
+  }
+  function paintMargin(){
+    var box=$('f_mgn'); if(!box) return;
+    var mine=$('disc_mgn');
+    var d=discNow(), base=baseMargin();
+    if(!(d>0) || base===null){ if(mine && mine.parentNode) mine.parentNode.removeChild(mine); return; }
+    if(!mine){
+      mine=document.createElement('span');
+      mine.id='disc_mgn';
+      mine.style.cssText='display:block;font-size:12.5px;color:#256B43;margin-top:5px;font-weight:600';
+      box.appendChild(mine);
+    }
+    var net=r2(base-d);
+    mine.textContent='المكسب بعد الخصم: '+(net>=0?'+':'')+num(net)+' ج';
+  }
+  function wire(){
+    var d=$('f_disc'), k=$('f_disc_type');
+    if(d && !d.__discHook){ d.__discHook=1; d.addEventListener('input',paintMargin); }
+    if(k && !k.__discHook){ k.__discHook=1; k.addEventListener('change',paintMargin); }
+    paintMargin();
+  }
+  var _ut=window.updTotal;
+  if(typeof _ut==='function'){
+    window.updTotal=function(){
+      var r=_ut.apply(this,arguments);
+      try{ paintMargin(); }catch(e){}
+      return r;
+    };
+  }
+  var _sb=window.saveBill;
+  if(typeof _sb==='function'){
+    window.saveBill=function(){
+      var r=_sb.apply(this,arguments);
+      try{ setTimeout(paintMargin,60); }catch(e){}
+      return r;
+    };
+  }
+
+  var _rc=window.renderCount;
+  if(typeof _rc==='function'){
+    window.renderCount=function(){
+      var r=_rc.apply(this,arguments);
+      try{
+        var c=$('count');
+        if(c){ c.style.display='none'; c.textContent=''; }
+      }catch(e){}
+      return r;
+    };
+  }
+
+  function start(){
+    wire();
+    try{ var c=$('count'); if(c){ c.style.display='none'; c.textContent=''; } }catch(e){}
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+  setTimeout(start,800);
+  setTimeout(start,2500);
 })();
 </script>
 </body>
