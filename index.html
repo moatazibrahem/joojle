@@ -6283,7 +6283,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='43';
+  var BUILD='44';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -8956,6 +8956,161 @@ window.v27={open:openEditor,img:function(v,style){
   else start();
   setTimeout(start,600);
   setTimeout(start,2000);
+})();
+</script>
+<script>
+/* ===== v44: تقرير شهرى =====
+   التقارير showed «النهاردة» and «الشهر ده» only — the month that has just
+   passed could not be looked at. This adds a month picker at the top of the
+   screen: مبيعات، مكسب، مشتريات، مصاريف، صافي، عدد الفواتير والخصومات, and a
+   printable month sheet. Profit and cost stay on the screen; the printed sheet
+   carries only the money that belongs on paper. */
+(function(){
+  var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  var sel=null;   /* 'YYYY-MM' */
+
+  function $(id){ return document.getElementById(id); }
+  function r2(x){ return Math.round((+x||0)*100)/100; }
+  function num(x){ return r2(x).toLocaleString('en-US'); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function curMonth(){
+    try{ if(typeof window.today==='function') return window.today().slice(0,7); }catch(e){}
+    var d=new Date(); function p(n){ return (n<10?'0':'')+n; }
+    return d.getFullYear()+'-'+p(d.getMonth()+1);
+  }
+  function label(m){
+    var p=String(m||'').split('-');
+    if(p.length<2) return m||'';
+    return MONTHS[(+p[1])-1]+' '+p[0];
+  }
+  function shift(m,by){
+    var p=String(m).split('-'), y=+p[0], mo=(+p[1])-1+by;
+    y+=Math.floor(mo/12); mo=((mo%12)+12)%12;
+    function p2(n){ return (n<10?'0':'')+n; }
+    return y+'-'+p2(mo+1);
+  }
+  function db(){ return window.db||[]; }
+  function invoices(){ return window.invoices||[]; }
+
+  function figures(m){
+    var sale=0, buy=0, exp=0, profit=0, profitKnown=0, profitMiss=0, saleCount=0;
+    db().forEach(function(x){
+      if(!x || String(x.date||'').slice(0,7)!==m) return;
+      if(x.type==='sale'){
+        sale+=(+x.amt||0); saleCount++;
+        if(x.profit===null || x.profit===undefined) profitMiss++;
+        else { profit+=(+x.profit||0); profitKnown++; }
+      }
+      else if(x.type==='buy') buy+=(+x.amt||0);
+      else if(x.type==='exp') exp+=(+x.amt||0);
+    });
+    var invCount=0, disc=0;
+    invoices().forEach(function(v){
+      if(String(v.date||'').slice(0,7)!==m) return;
+      invCount++;
+      disc+=(+v.disc||0);
+    });
+    return {
+      sale:r2(sale), buy:r2(buy), exp:r2(exp), net:r2(sale-buy-exp),
+      profit:r2(profit), profitMiss:profitMiss, saleCount:saleCount,
+      invCount:invCount, disc:r2(disc)
+    };
+  }
+
+  function cell(k,v,cls){
+    return '<div class="mr-cell'+(cls?(' '+cls):'')+'"><span>'+k+'</span><b>'+v+'</b></div>';
+  }
+  function render(){
+    var box=$('mr-grid'); if(!box) return;
+    if(!sel) sel=curMonth();
+    if($('mr-label')) $('mr-label').textContent=label(sel);
+    if($('mr-next')) $('mr-next').disabled=(sel>=curMonth());
+    var f=figures(sel);
+    var h='';
+    h+=cell('مبيعات',num(f.sale)+' ج');
+    h+=cell('مكسب',(f.profitMiss>0 && f.profit===0?'—':num(f.profit)+' ج'),'win');
+    h+=cell('مشتريات',num(f.buy)+' ج');
+    h+=cell('مصاريف',num(f.exp)+' ج');
+    h+=cell('صافي',num(f.net)+' ج',f.net<0?'neg':'');
+    h+=cell('فواتير',String(f.invCount));
+    box.innerHTML=h;
+    var note='';
+    if(f.disc>0) note+='فيه خصومات '+num(f.disc)+' جنيه في الشهر ده، متخصومة من المبيعات والمكسب. ';
+    if(f.profitMiss>0) note+='وفيه '+f.profitMiss+' بيعة قديمة من غير تكلفة محسوبة، فالمكسب أقل من الحقيقة.';
+    var n=$('mr-note');
+    if(n){ n.textContent=note; n.style.display=note?'':'none'; }
+  }
+
+  function printReport(){
+    if(!sel) sel=curMonth();
+    var f=figures(sel);
+    var rec=$('receipt');
+    if(!rec) return;
+    var shop='جوجل', phone='';
+    try{ shop=(window.SET&&SET.shop)||shop; phone=(window.SET&&SET.phone)||''; }catch(e){}
+    var h='';
+    h+='<div class="r-shop">'+esc(shop)+'</div>';
+    h+='<div class="r-meta">'+esc(phone)+'</div>';
+    h+='<div class="r-meta" style="text-align:right;margin-top:8px"><b>تقرير شهر '+esc(label(sel))+'</b></div>';
+    h+='<div class="r-tot"><span>المبيعات</span><b>'+num(f.sale)+'</b></div>';
+    h+='<div class="r-tot"><span>المشتريات</span><b>'+num(f.buy)+'</b></div>';
+    h+='<div class="r-tot"><span>المصاريف</span><b>'+num(f.exp)+'</b></div>';
+    h+='<div class="r-tot"><span>الصافي</span><b>'+num(f.net)+'</b></div>';
+    h+='<div class="r-tot"><span>عدد الفواتير</span><b>'+f.invCount+'</b></div>';
+    if(f.disc>0) h+='<div class="r-tot"><span>خصومات</span><b>'+num(f.disc)+'</b></div>';
+    h+='<div class="r-foot">اتطبع '+esc(window.today?window.today():'')+'</div>';
+    rec.innerHTML=h;
+    try{ window.__discInv=null; }catch(e){}
+    if(window.shopBridge && window.shopBridge.print){ window.shopBridge.print(); }
+    else { window.print(); }
+  }
+
+  function build(){
+    var sec=$('tab-rep');
+    if(!sec || $('mr-card')) return;
+    var first=sec.querySelector('.sec');
+    var html='<div class="card" id="mr-card" style="margin-bottom:18px">'
+      +'<h2>تقرير شهرى</h2>'
+      +'<div class="mr-head">'
+      +'<button type="button" id="mr-prev" aria-label="الشهر اللي فات">‹</button>'
+      +'<b id="mr-label"></b>'
+      +'<button type="button" id="mr-next" aria-label="الشهر اللي بعده">›</button>'
+      +'</div>'
+      +'<div class="mr-grid" id="mr-grid"></div>'
+      +'<p class="muted" id="mr-note" style="margin:4px 0 12px;display:none"></p>'
+      +'<button class="btn ghost" id="mr-print" type="button">اطبع تقرير الشهر</button>'
+      +'<p class="muted" style="margin:10px 0 0">المكسب بيظهر هنا لك بس؛ الورقة المطبوعة فيها المبيعات والمشتريات والمصاريف والصافي.</p>'
+      +'</div>';
+    if(first && first.parentNode) first.insertAdjacentHTML('beforebegin',html);
+    else sec.insertAdjacentHTML('afterbegin',html);
+
+    var st=document.createElement('style');
+    st.id='monthrep44';
+    st.textContent=[
+      '.mr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}',
+      '.mr-head b{font-size:16px;color:#0B3D2E}',
+      '.mr-head button{width:42px;height:42px;border-radius:11px;border:1px solid #DCE4DD;background:#fff;color:#0B3D2E;font-size:20px;line-height:1;font-family:inherit}',
+      '.mr-head button:disabled{opacity:.35}',
+      '.mr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}',
+      '.mr-cell{background:#F7F9F6;border:1px solid #E9EDE9;border-radius:11px;padding:11px 12px}',
+      '.mr-cell span{display:block;font-size:12px;color:#74827A;margin-bottom:5px}',
+      '.mr-cell b{font-size:17px;color:#0B3D2E}',
+      '.mr-cell.win b{color:#256B43}',
+      '.mr-cell.neg b{color:#B03A3A}'
+    ].join('\n');
+    document.head.appendChild(st);
+
+    $('mr-prev').onclick=function(){ sel=shift(sel||curMonth(),-1); render(); };
+    $('mr-next').onclick=function(){ if((sel||curMonth())<curMonth()){ sel=shift(sel||curMonth(),1); render(); } };
+    $('mr-print').onclick=printReport;
+  }
+
+  function start(){ build(); render(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+  setTimeout(start,600);
+  setTimeout(start,2000);
+  window.mrRender=function(){ try{ build(); render(); }catch(e){} };
 })();
 </script>
 </body>
