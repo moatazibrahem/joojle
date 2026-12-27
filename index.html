@@ -6283,7 +6283,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='44';
+  var BUILD='45';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -9111,6 +9111,153 @@ window.v27={open:openEditor,img:function(v,style){
   setTimeout(start,600);
   setTimeout(start,2000);
   window.mrRender=function(){ try{ build(); render(); }catch(e){} };
+})();
+</script>
+<script>
+/* ===== v45: ملاحظات على الفاتورة =====
+   A line he types himself under the customer details — «الأسعار صالحة ٧ أيام»
+   and the like. It prints on the receipt and on the A4 sheet, it is stored on
+   the invoice (so it survives editing, the WhatsApp image and the backup), and
+   an empty note prints nothing at all. The default text lives in الإعدادات. */
+(function(){
+  var DEF='الأسعار المذكورة صالحة لمدة ٧ أيام من تاريخ الفاتورة.';
+
+  function $(id){ return document.getElementById(id); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function invoices(){ return window.invoices||[]; }
+  function invById(id){
+    var a=invoices();
+    for(var i=0;i<a.length;i++){ if(String(a[i].id)===String(id)) return a[i]; }
+    return null;
+  }
+  function stored(){
+    try{
+      var o=JSON.parse(localStorage.getItem('googl_settings_v1')||'{}');
+      if(o && o.noteSet) return String(o.note==null?'':o.note);
+    }catch(e){}
+    return DEF;
+  }
+  function prefill(force){
+    var el=$('f_note');
+    if(!el) return;
+    if(force || !String(el.value||'').trim()) el.value=stored();
+  }
+
+  /* ---------- the field on فاتورة جديدة ---------- */
+  function buildForm(){
+    var sec=$('tab-bill');
+    if(!sec || $('f_note')) return;
+    var lines=sec.querySelector('.tbl-wrap');
+    var row='<div class="note-row"><label>ملاحظات على الفاتورة <em>اختياري — لو سيبتها فاضية مش بتظهر</em></label>'
+      +'<textarea id="f_note" rows="2" placeholder="مثال: الأسعار المذكورة صالحة لمدة ٧ أيام من تاريخ الفاتورة."></textarea></div>';
+    if(lines && lines.parentNode) lines.insertAdjacentHTML('beforebegin',row);
+    else sec.insertAdjacentHTML('afterbegin',row);
+
+    var st=document.createElement('style');
+    st.id='invnote45';
+    st.textContent=[
+      '.note-row{margin:0 0 14px}',
+      '.note-row label{display:block;font-size:12.5px;color:#74827A;margin-bottom:6px}',
+      '.note-row label em{font-style:normal;font-size:11px;color:#9AA69F}',
+      '.note-row textarea{width:100%;box-sizing:border-box;font-family:inherit;font-size:15px;line-height:1.6;padding:11px 12px;border:1px solid #DDE1DA;border-radius:10px;background:#fff;color:#1B2A22;resize:vertical;min-height:58px}',
+      '.note-row textarea:focus{outline:none;border-color:#C9A227;box-shadow:0 0 0 3px rgba(201,162,39,.16)}',
+      '#receipt .r-note{font-size:10.5px;line-height:1.6;text-align:right;white-space:pre-wrap;margin-top:7px;padding-top:5px;border-top:1px dashed #999;color:#000}'
+    ].join('\n');
+    document.head.appendChild(st);
+    prefill(false);
+  }
+
+  /* ---------- the default, in الإعدادات ---------- */
+  function buildSettings(){
+    var sec=$('tab-set');
+    if(!sec || $('st_note')) return;
+    var card=sec.querySelector('.card');
+    if(!card) return;
+    var host=card.querySelector('.row');
+    var html='<div class="note-row" style="margin-top:2px">'
+      +'<label>ملاحظات الفاتورة الافتراضية <em>بتتحط لوحدها في كل فاتورة جديدة — تقدر تغيّرها أو تمسحها</em></label>'
+      +'<textarea id="st_note" rows="2" placeholder="سيبها فاضية لو مش عايز ملاحظة"></textarea>'
+      +'</div>';
+    if(host && host.parentNode) host.insertAdjacentHTML('beforebegin',html);
+    else card.insertAdjacentHTML('afterbegin',html);
+    var el=$('st_note');
+    if(el) el.value=stored();
+  }
+
+  var _ss=window.saveSettings;
+  if(typeof _ss==='function'){
+    window.saveSettings=function(){
+      var r=_ss.apply(this,arguments);
+      try{
+        var el=$('st_note');
+        if(el && window.SET){
+          SET.note=el.value;
+          SET.noteSet=1;
+          try{ localStorage.setItem('googl_settings_v1', JSON.stringify(SET)); }catch(e){}
+        }
+      }catch(e){}
+      try{ prefill(true); }catch(e){}
+      return r;
+    };
+  }
+
+  /* ---------- keeping it on the invoice ---------- */
+  var _sb=window.saveBill;
+  if(typeof _sb==='function'){
+    window.saveBill=function(){
+      var before=invoices().length;
+      var noteEl=$('f_note');
+      var note=noteEl ? String(noteEl.value||'').trim() : '';
+      var res=_sb.apply(this,arguments);
+      try{
+        var a=invoices();
+        if(a.length>before){
+          var v=a[a.length-1];
+          v.note=note;
+          try{ window.saveInvoices(); }catch(e){}
+        }
+      }catch(e){}
+      try{ if(noteEl) noteEl.value=''; prefill(true); }catch(e){}
+      return res;
+    };
+  }
+
+  /* ---------- the receipt ---------- */
+  var _pi=window.printInvoice;
+  if(typeof _pi==='function'){
+    window.printInvoice=function(id){
+      window.__noteInv=id;
+      return _pi.apply(this,arguments);
+    };
+  }
+  var _print=window.print;
+  window.print=function(){
+    try{
+      var v=invById(window.__noteInv);
+      var note=v ? String(v.note||'').trim() : '';
+      var rec=$('receipt');
+      if(note && rec && !rec.getAttribute('data-note')){
+        rec.setAttribute('data-note','1');
+        var d=document.createElement('div');
+        d.className='r-note';
+        d.textContent=note;
+        var foot=rec.querySelector('.r-foot');
+        if(foot) rec.insertBefore(d,foot); else rec.appendChild(d);
+      }
+    }catch(e){}
+    return _print.apply(this,arguments);
+  };
+
+  function start(){
+    try{ buildForm(); }catch(e){}
+    try{ buildSettings(); }catch(e){}
+    try{ prefill(false); }catch(e){}
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+  setTimeout(start,700);
+  setTimeout(start,2200);
+  window.invNote={def:stored,prefill:function(){ prefill(true); }};
 })();
 </script>
 </body>
