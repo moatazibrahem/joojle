@@ -1452,7 +1452,7 @@ function render(){
 }
 function del(id){ if(!confirm('تحذف الحركة دي؟')) return; db=db.filter(function(x){return String(x.id)!==String(id)}); save(); }
 
-var BKEYS=['googl_shop_v1','googl_items_v1','googl_contacts_v1','googl_invoices_v1','googl_acc_v1','googl_emp_v1','googl_att_v1','googl_settings_v1','googl_users_v2','googl_log_v1','googl_returns_v1','googl_credit_v1','googl_auth_v1','googl_warranty_v1','googl_warrset_v1'];
+var BKEYS=['googl_shop_v1','googl_items_v1','googl_contacts_v1','googl_invoices_v1','googl_acc_v1','googl_emp_v1','googl_att_v1','googl_settings_v1','googl_users_v2','googl_log_v1','googl_returns_v1','googl_credit_v1','googl_auth_v1','googl_warranty_v1','googl_warrset_v1','googl_shifts_v1'];
 function bkPut(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 function exportData(){
   var all={}, i, v;
@@ -1656,10 +1656,10 @@ var UKEY='googl_users_v2', LKEY='googl_log_v1', RKEY='googl_returns_v1', CRKEY='
 function ls(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)); return (v===null||v===undefined)?d:v; }catch(e){ return d; } }
 function ss(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 
-var PERMS=[['dash','الرئيسية'],['sale','بيعة جديدة'],['bill','الفواتير'],['ret','المرتجعات'],['cont','العملاء والموردين'],['buy','شراء بضاعة'],['inv','المخزون'],['exp','مصروف'],['debt','دين'],['acc','الخزنة والبنك'],['emp','الموظفين'],['calc','آلة حاسبة'],['rep','التقارير'],['usr','المستخدمين والصلاحيات'],['set','الإعدادات']];
+var PERMS=[['dash','الرئيسية'],['sale','بيعة جديدة'],['bill','الفواتير'],['shf','الوردية'],['ret','المرتجعات'],['cont','العملاء والموردين'],['buy','شراء بضاعة'],['inv','المخزون'],['exp','مصروف'],['debt','دين'],['acc','الخزنة والبنك'],['emp','الموظفين'],['calc','آلة حاسبة'],['rep','التقارير'],['usr','المستخدمين والصلاحيات'],['set','الإعدادات']];
 var ROLES={
   admin:{name:'مدير',p:{dash:1,sale:1,bill:1,ret:1,cont:1,buy:1,inv:1,exp:1,debt:1,acc:1,emp:1,calc:1,rep:1,usr:1,set:1}},
-  cashier:{name:'كاشير',p:{dash:1,sale:1,bill:1,ret:1,cont:1,calc:1}},
+  cashier:{name:'كاشير',p:{dash:1,sale:1,bill:1,shf:1,ret:1,cont:1,calc:1}},
   store:{name:'مخزن',p:{dash:1,buy:1,inv:1,cont:1,calc:1}}
 };
 function users(){ var a=ls(UKEY,[]); return Array.isArray(a)?a:[]; }
@@ -6283,7 +6283,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='41';
+  var BUILD='42';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -7604,7 +7604,7 @@ window.v27={open:openEditor,img:function(v,style){
   var KEYS=['googl_shop_v1','googl_items_v1','googl_contacts_v1','googl_invoices_v1',
             'googl_acc_v1','googl_emp_v1','googl_att_v1','googl_settings_v1',
             'googl_users_v2','googl_log_v1','googl_returns_v1','googl_credit_v1',
-            'googl_warranty_v1','googl_warrset_v1'];
+            'googl_warranty_v1','googl_warrset_v1','googl_shifts_v1'];
   var LAST='googl_lastbackup_v1';
   var SAFE='googl_before_restore_v1';
 
@@ -8507,6 +8507,280 @@ window.v27={open:openEditor,img:function(v,style){
   else start();
   setTimeout(start,800);
   setTimeout(start,2200);
+})();
+</script>
+<script>
+/* ===== v42: الوردية =====
+   Cash in the drawer at the start of the day, cash at the end, and what the
+   difference is — per user. The expected figure is built from what the app
+   already knows: invoices taken in cash during the shift, expenses recorded
+   that day, and cash moved in or out of الخزنة. He types what he actually
+   counted, and the screen says the difference. */
+(function(){
+  var SKEY='googl_shifts_v1';
+  var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+
+  function $(id){ return document.getElementById(id); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function r2(x){ return Math.round((+x||0)*100)/100; }
+  function num(x){ return r2(x).toLocaleString('en-US'); }
+  function today(){
+    try{ if(typeof window.today==='function') return window.today(); }catch(e){}
+    var d=new Date(); function p(n){ return (n<10?'0':'')+n; }
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  }
+  function stamp(){ var d=new Date(); function p(n){ return (n<10?'0':'')+n; }
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes()); }
+  function clock(iso){
+    var m=String(iso||'').match(/T(\d\d):(\d\d)/);
+    if(!m) return '';
+    var h=+m[1], mi=m[2], ap=h<12?'ص':'م', h12=h%12; if(h12===0) h12=12;
+    return h12+':'+mi+' '+ap;
+  }
+  function dayOf(iso){ return String(iso||'').slice(0,10); }
+  function niceDay(d){
+    var p=String(d||'').split('-'); if(p.length<3) return d||'';
+    return (+p[2])+' '+MONTHS[(+p[1])-1]+' '+p[0];
+  }
+  function meName(){
+    try{
+      var id=sessionStorage.getItem('googl_in_v2')||'';
+      if(!id) return '';
+      var a=JSON.parse(localStorage.getItem('googl_users_v2')||'[]');
+      for(var i=0;i<a.length;i++){ if(String(a[i].id)===String(id)) return a[i].name||a[i].user||''; }
+    }catch(e){}
+    return '';
+  }
+
+  function list(){ try{ var a=JSON.parse(localStorage.getItem(SKEY)); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+  function store(a){ try{ localStorage.setItem(SKEY, JSON.stringify(a)); }catch(e){} }
+
+  function openShift(){
+    var a=list();
+    for(var i=0;i<a.length;i++){ if(!a[i].closeAt && a[i].user===meName()) return a[i]; }
+    return null;
+  }
+  function invoices(){ return window.invoices||[]; }
+  function expenses(){
+    var db=window.db||[];
+    return db.filter(function(x){ return x && x.type==='exp'; });
+  }
+  function treasury(){
+    try{ var a=JSON.parse(localStorage.getItem('googl_acc_v1')); return Array.isArray(a)?a:[]; }catch(e){ return []; }
+  }
+
+  /* everything the app can prove about this shift */
+  function sums(sh){
+    var from=String(sh.openAt||''), day=dayOf(sh.openAt)||today(), to=sh.closeAt?String(sh.closeAt):null;
+    var cashSales=0, creditSales=0, invCount=0, cashCount=0, creditCount=0;
+    invoices().forEach(function(v){
+      var ts=String(v.ts||v.date||'');
+      if(!ts) return;
+      if(ts<from) return;
+      if(to && ts>to) return;
+      invCount++;
+      var took=+v.paid||0;
+      if(String(v.paytype||'cash')==='cash'){ cashSales+=took; cashCount++; } else { creditSales+=took; creditCount++; }
+    });
+    var exp=0;
+    expenses().forEach(function(x){ if(String(x.date||'')===day) exp+=(+x.amt||0); });
+    var tin=0, tout=0;
+    treasury().forEach(function(x){
+      if(String(x.acc||'cash')!=='cash') return;
+      if(String(x.date||'')!==day) return;
+      if(x.kind==='in') tin+=(+x.amt||0); else tout+=(+x.amt||0);
+    });
+    var expected=r2((+sh.open||0)+cashSales+creditSales-exp+tin-tout);
+    return {cashSales:r2(cashSales), creditSales:r2(creditSales), invCount:invCount, cashCount:cashCount, creditCount:creditCount, exp:r2(exp), tin:r2(tin), tout:r2(tout), expected:expected, day:day};
+  }
+
+  function diffBadge(d){
+    if(Math.abs(d)<0.005) return '<span class="shf-b ok">مظبوط</span>';
+    if(d>0) return '<span class="shf-b up">زيادة '+num(d)+'</span>';
+    return '<span class="shf-b down">عجز '+num(Math.abs(d))+'</span>';
+  }
+
+  function render(){
+    var box=$('shf-host'); if(!box) return;
+    var cur=openShift();
+    var h='';
+    if(!cur){
+      h+='<div class="card" style="margin-bottom:16px">'
+        +'<h2>افتح وردية</h2>'
+        +'<p class="muted" style="margin-bottom:14px">اكتب فلوس الدرج اللي بدأت بيها. البرنامج هيحسب معاك المبيعات الكاش والمصاريف وحركة الخزنة، وفي الآخر تقول له عدّيت كام ويقولك الفرق.</p>'
+        +'<div class="row"><div><label>فلوس الدرج أول الوردية</label><input id="shf-open" type="number" inputmode="decimal" min="0" step="1" value="0"></div>'
+        +'<div style="display:flex;align-items:flex-end"><button class="btn teal" id="shf-openBtn">افتح الوردية</button></div></div>'
+        +'</div>';
+    } else {
+      var s=sums(cur);
+      h+='<div class="card" style="margin-bottom:16px">'
+        +'<h2>وردية مفتوحة <em>'+esc(cur.user||'')+' · بدأت '+esc(clock(cur.openAt))+'</em></h2>'
+        +'<div class="shf-grid">'
+        +'<div class="shf-cell"><span>الدرج أول الوردية</span><b>'+num(cur.open)+'</b></div>'
+        +'<div class="shf-cell"><span>مبيعات كاش ('+s.cashCount+' فاتورة)</span><b>'+num(s.cashSales)+'</b></div>'
+        +'<div class="shf-cell"><span>مصاريف النهاردة</span><b>'+num(s.exp)+'</b></div>'
+        +'<div class="shf-cell"><span>خزنة داخل / خارج</span><b>'+num(s.tin)+' / '+num(s.tout)+'</b></div>'
+        +'</div>'
+        +'<div class="shf-exp"><span>المفروض في الدرج دلوقتي</span><b>'+num(s.expected)+' جنيه</b></div>'
+        +(s.creditSales>0?('<p class="muted" style="margin:10px 0 0">فيه '+num(s.creditSales)+' جنيه اتدفعوا على '+s.creditCount+' فاتورة آجل في الوردية دي، ومحسوبين في الدرج.</p>'):'')
+        +'<div class="row" style="margin-top:16px"><div><label>اللي عدّيته في الدرج</label><input id="shf-count" type="number" inputmode="decimal" min="0" step="1" placeholder="اكتب المبلغ"></div>'
+        +'<div style="display:flex;align-items:flex-end"><button class="btn gold" id="shf-closeBtn">اقفل الوردية</button></div></div>'
+        +'<p class="muted" style="margin:10px 0 0">التحصيل من عميل آجل بعد ما الفاتورة اتسجلت مش بيتحسب هنا؛ لو حصّلت، سجّلها في الخزنة «داخل» وهيظهر تأثيرها.</p>'
+        +'</div>';
+    }
+
+    var closed=list().filter(function(x){ return !!x.closeAt; });
+    closed.sort(function(a,b){ return String(b.closeAt).localeCompare(String(a.closeAt)); });
+    h+='<div class="card"><h2>ورديات مقفولة <em>'+(closed.length?closed.length+' وردية':'')+'</em></h2>';
+    if(!closed.length){
+      h+='<div class="shf-empty">لسه مفيش ورديات مقفولة.</div>';
+    } else {
+      closed.slice(0,30).forEach(function(x){
+        var d=(+x.counted||0)-(+x.expected||0);
+        h+='<div class="shf-row">'
+          +'<div class="shf-main"><b>'+esc(niceDay(dayOf(x.openAt)))+' · '+esc(x.user||'')+'</b>'
+          +'<span>فتح '+esc(clock(x.openAt))+' · قفل '+esc(clock(x.closeAt))+'</span>'
+          +'<span>درج أول الوردية '+num(x.open)+' · المفروض '+num(x.expected)+' · عدّيت '+num(x.counted)+'</span></div>'
+          +diffBadge(d)+'</div>';
+      });
+    }
+    h+='</div>';
+    box.innerHTML=h;
+
+    if($('shf-openBtn')) $('shf-openBtn').onclick=doOpen;
+    if($('shf-closeBtn')) $('shf-closeBtn').onclick=doClose;
+  }
+
+  function doOpen(){
+    var v=+$('shf-open').value||0;
+    if(v<0){ alert('اكتب مبلغ صح'); return; }
+    var a=list();
+    a.push({id:Date.now()+Math.random(), user:meName()||'—', open:r2(v), openAt:stamp(), closeAt:null, counted:null, expected:null, note:''});
+    store(a);
+    render();
+    toast('اتفتحت الوردية بـ '+num(v));
+  }
+  function doClose(){
+    var cur=openShift(); if(!cur) return;
+    var raw=$('shf-count').value;
+    if(raw===''){ alert('اكتب اللي عدّيته في الدرج'); return; }
+    var counted=+raw||0;
+    var s=sums(cur);
+    var d=r2(counted-s.expected);
+    var msg='المفروض في الدرج '+num(s.expected)+' جنيه، وعدّيت '+num(counted)+'.\n';
+    msg+= (Math.abs(d)<0.005) ? 'مفيش فرق، مظبوط.' : (d>0?('فيه زيادة '+num(d)+' جنيه.'):('فيه عجز '+num(Math.abs(d))+' جنيه.'));
+    msg+='\n\nتقفل الوردية؟';
+    if(!confirm(msg)) return;
+    var a=list();
+    for(var i=0;i<a.length;i++){
+      if(String(a[i].id)===String(cur.id)){
+        a[i].closeAt=stamp(); a[i].counted=r2(counted); a[i].expected=s.expected;
+        a[i].cashSales=s.cashSales; a[i].exp=s.exp; a[i].tin=s.tin; a[i].tout=s.tout;
+        break;
+      }
+    }
+    store(a);
+    render();
+    toast(Math.abs(d)<0.005?'اتقفلت، مظبوط':(d>0?'اتقفلت، زيادة '+num(d):'اتقفلت، عجز '+num(Math.abs(d))));
+  }
+  function toast(msg){
+    var t=$('shf-toast');
+    if(!t){ t=document.createElement('div'); t.id='shf-toast'; document.body.appendChild(t); }
+    t.textContent=msg; t.className='on';
+    clearTimeout(t._tm); t._tm=setTimeout(function(){ t.className=''; },2600);
+  }
+
+  /* ---------- the screen ---------- */
+  function build(){
+    var wrap=document.querySelector('.wrap');
+    if(!wrap || $('tab-shf')) return;
+    wrap.insertAdjacentHTML('beforeend','<section id="tab-shf" class="hide"><div id="shf-host"></div></section>');
+    var st=document.createElement('style');
+    st.id='shift42';
+    st.textContent=[
+      '.shf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}',
+      '.shf-cell{background:#F7F9F6;border:1px solid #E9EDE9;border-radius:11px;padding:11px 12px}',
+      '.shf-cell span{display:block;font-size:12px;color:#74827A;margin-bottom:5px}',
+      '.shf-cell b{font-size:16px;color:#0B3D2E}',
+      '.shf-exp{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #E9EDE9;padding-top:12px;font-size:13.5px;color:#41504A}',
+      '.shf-exp b{font-size:20px;color:#0B3D2E}',
+      '.shf-row{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:11px 0;border-bottom:1px solid #F0F2EE}',
+      '.shf-row:last-child{border-bottom:0}',
+      '.shf-main{flex:1;min-width:0}',
+      '.shf-main b{display:block;font-size:14px;color:#1B2A22}',
+      '.shf-main span{display:block;font-size:12px;color:#74827A;margin-top:2px}',
+      '.shf-b{font-size:11.5px;padding:4px 9px;border-radius:7px;white-space:nowrap}',
+      '.shf-b.ok{background:#E9F4ED;color:#256B43}',
+      '.shf-b.up{background:#FBF5E6;color:#7A6118}',
+      '.shf-b.down{background:#FBEFEF;color:#8A3B3B}',
+      '.shf-empty{text-align:center;color:#8A968F;font-size:13px;padding:16px}',
+      '#shf-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:9900;background:#0B3D2E;color:#fff;padding:11px 18px;border-radius:11px;font-family:inherit;font-size:14px;box-shadow:0 10px 26px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .18s}',
+      '#shf-toast.on{opacity:1}',
+      '@media (max-width:420px){ .shf-grid{grid-template-columns:1fr} }'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function tile(){
+    try{
+      var APPS=window.APPS; if(!APPS || !APPS.length) return;
+      for(var i=0;i<APPS.length;i++){ if(APPS[i][0]==='shf') return; }
+      var at=0;
+      for(var j=0;j<APPS.length;j++){ if(APPS[j][0]==='bill') at=j+1; }
+      APPS.splice(at,0,['shf','الوردية','c9','<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 16 14"/>']);
+      if(typeof window.buildApps==='function') window.buildApps();
+    }catch(e){}
+  }
+  function navLink(){
+    var nav=$('nav');
+    if(!nav || nav.querySelector('[data-tab="shf"]')) return;
+    var bill=nav.querySelector('[data-tab="bill"]');
+    var a=document.createElement('a');
+    a.setAttribute('data-tab','shf');
+    a.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 16 14"/></svg>الوردية';
+    if(bill && bill.parentNode) bill.parentNode.insertBefore(a, bill.nextSibling);
+    else nav.appendChild(a);
+  }
+
+  var lastTab='dash';
+  window.addEventListener('popstate', function(){
+    setTimeout(function(){
+      var sec=$('tab-shf');
+      if(!sec || String(sec.className).indexOf('hide')>=0) return;
+      if($('ivcWrap')) return;
+      try{ if(typeof window.go==='function') window.go(lastTab||'dash'); }catch(e){}
+    },0);
+  });
+  var _go=window.go;
+  if(typeof _go==='function'){
+    window.go=function(k){
+      var sec=$('tab-shf');
+      if(sec && k!=='shf' && k) lastTab=k;
+      if(sec && k!=='shf') sec.className='hide';
+      var res=_go.apply(this,arguments);
+      if(k==='shf' && sec){
+        /* the app refuses a screen he is not allowed into; it leaves the old one up */
+        var still=document.querySelector('.wrap > section:not(.hide)');
+        if(still && still.id!=='tab-shf') return res;
+        var ss=document.querySelectorAll('.wrap > section');
+        for(var i=0;i<ss.length;i++){ ss[i].className='hide'; }
+        sec.className='';
+        var all=document.querySelectorAll('#nav a');
+        for(var j=0;j<all.length;j++){ all[j].className=(all[j].getAttribute('data-tab')==='shf')?'on':''; }
+        var t=$('ptitle'); if(t) t.textContent='الوردية';
+        try{ window.scrollTo(0,0); }catch(e){}
+        render();
+      }
+      return res;
+    };
+  }
+
+  function start(){ build(); navLink(); tile(); render(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+  setTimeout(function(){ navLink(); tile(); },600);
+  setTimeout(function(){ navLink(); tile(); },2000);
+  window.shfRender=render;
 })();
 </script>
 </body>
