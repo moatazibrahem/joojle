@@ -467,7 +467,7 @@ tr.bill-open:hover td{background:#F4F8F4}
         <div class="apps" id="apps"></div>
       </div>
       <div class="card" id="low-card" style="margin-bottom:20px;display:none">
-        <h2>أصناف قربت تخلص</h2>
+        <h2>تنبيه المخزون</h2>
         <div id="low-list"></div>
       </div>
       <div class="card">
@@ -6283,7 +6283,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='40';
+  var BUILD='41';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -8400,6 +8400,113 @@ window.v27={open:openEditor,img:function(v,style){
   else start();
   setTimeout(function(){ navLink(); tile(); },600);
   setTimeout(function(){ navLink(); tile(); },2000);
+})();
+</script>
+<script>
+/* ===== v41: تنبيه المخزون =====
+   The old card on الرئيسية said «أصناف قربت تخلص» and lumped a finished item
+   in with one that is merely low: both got the same badge and no numbers.
+   This splits them, says how many are left of how many, and puts a زوّد button
+   on each row so the alert can be cleared from the alert itself. */
+(function(){
+  function $(id){ return document.getElementById(id); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function num(x){ return (Math.round((+x||0)*100)/100).toLocaleString('en-US'); }
+  function items(){ return window.items||[]; }
+  function word(n){ if(n===1) return 'صنف'; if(n===2) return 'صنفين'; if(n>=3&&n<=10) return 'أصناف'; return 'صنف'; }
+  function byName(a,b){ return String(a.name||'').localeCompare(String(b.name||''),'ar'); }
+
+  function row(it, kind){
+    var q=+it.qty||0, m=+it.min||0;
+    var h='<div class="low-row">';
+    h+='<div class="low-main"><b>'+esc(it.name)+'</b>'
+      +'<span class="low-sub">'+(kind==='zero'
+          ? 'خلص من المخزون'+(m>0?(' · الحد الأدنى '+num(m)):'')
+          : 'فاضل '+num(q)+(m>0?(' من الحد الأدنى '+num(m)):''))
+      +'</span></div>';
+    h+='<span class="low-badge '+(kind==='zero'?'z':'l')+'">'+(kind==='zero'?'خلص':'قرب يخلص')+'</span>';
+    h+='<button class="low-add" data-id="'+esc(it.id)+'" type="button">زوّد</button>';
+    h+='</div>';
+    return h;
+  }
+
+  function paint(){
+    var card=$('low-card'); if(!card) return;
+    var all=items();
+    var zero=[], low=[];
+    all.forEach(function(it){
+      var q=+it.qty||0, m=+it.min||0;
+      if(q<=0) zero.push(it);
+      else if(m>0 && q<=m) low.push(it);
+    });
+    zero.sort(byName);
+    low.sort(function(a,b){ return ((+a.qty||0)-(+a.min||0)) - ((+b.qty||0)-(+b.min||0)) || byName(a,b); });
+    var total=zero.length+low.length;
+    var box=$('low-list');
+    var h2=card.querySelector('h2');
+    if(!total){
+      card.style.display='none';
+      if(box) box.innerHTML='';
+      tile(0);
+      return;
+    }
+    card.style.display='';
+    if(h2) h2.innerHTML='تنبيه المخزون <em>'+total+' '+word(total)+'</em>';
+    var h='';
+    if(zero.length) h+='<div class="low-sec">خلص من المخزون ('+zero.length+')</div>'+zero.map(function(it){ return row(it,'zero'); }).join('');
+    if(low.length) h+='<div class="low-sec">قرب يخلص ('+low.length+')</div>'+low.map(function(it){ return row(it,'low'); }).join('');
+    if(box) box.innerHTML=h;
+    tile(total);
+  }
+
+  /* a count on the المخزون tile, so the alert is seen without scrolling */
+  function tile(n){
+    try{
+      var t=document.querySelector('#apps .app[data-tab="inv"]');
+      if(!t) return;
+      var d=t.querySelector('.low-dot');
+      if(!n){ if(d) d.parentNode.removeChild(d); return; }
+      if(!d){ d=document.createElement('span'); d.className='low-dot'; t.appendChild(d); }
+      d.textContent=String(n);
+    }catch(e){}
+  }
+
+  document.addEventListener('click', function(e){
+    var b=e.target;
+    while(b && b.tagName!=='BUTTON'){ b=b.parentNode; }
+    if(!b || !b.getAttribute || String(b.className||'').indexOf('low-add')<0) return;
+    if(!b.getAttribute('data-id')) return;
+    var id=b.getAttribute('data-id');
+    try{ if(typeof window.adjust==='function'){ window.adjust(id,1); } }catch(err){}
+  }, true);
+
+  window.renderLow=paint;
+
+  var st=document.createElement('style');
+  st.id='lowstock41';
+  st.textContent=[
+    '#low-card h2 em{font-style:normal}',
+    '.low-sec{font-size:12.5px;color:#7A8580;margin:14px 0 4px;border-right:3px solid #C9A227;padding-right:9px}',
+    '.low-sec:first-of-type{margin-top:2px}',
+    '.low-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #F0F2EE;flex-wrap:wrap}',
+    '.low-row:last-child{border-bottom:0}',
+    '.low-main{flex:1;min-width:0}',
+    '.low-main b{display:block;font-size:14px;color:#1B2A22;font-weight:600}',
+    '.low-sub{display:block;font-size:12px;color:#74827A;margin-top:2px}',
+    '.low-badge{font-size:11px;padding:3px 8px;border-radius:6px;white-space:nowrap}',
+    '.low-badge.z{background:#FBEFEF;color:#8A3B3B}',
+    '.low-badge.l{background:#FBF5E6;color:#7A6118}',
+    '.low-add{font-family:inherit;font-size:12.5px;padding:6px 12px;border-radius:9px;border:1px solid #DCE4DD;background:#fff;color:#0B3D2E;font-weight:600}',
+    '.app{position:relative}',
+    '.low-dot{position:absolute;top:8px;inset-inline-start:10px;background:#B03A3A;color:#fff;font-size:11px;font-weight:bold;min-width:19px;height:19px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 5px}'
+  ].join('\n');
+  document.head.appendChild(st);
+
+  function start(){ try{ paint(); }catch(e){} }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+  setTimeout(start,800);
+  setTimeout(start,2200);
 })();
 </script>
 </body>
