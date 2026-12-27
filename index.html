@@ -6283,7 +6283,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='47';
+  var BUILD='48';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -9370,14 +9370,21 @@ window.v27={open:openEditor,img:function(v,style){
       b.setAttribute('data-name',k);
       b.textContent='تذكير';
       b.title='تذكير واتساب';
-      b.style.cssText='margin-inline-start:4px;background:#128C4A;border-color:#128C4A;color:#fff;padding:5px 8px;font-size:11.5px';
-      pay.style.cssText='padding:5px 8px;font-size:11.5px';
+      b.style.cssText='display:inline-block;margin-top:5px;background:#128C4A;border-color:#128C4A;color:#fff;padding:5px 9px;font-size:11px';
       if(String(pay.textContent||'').indexOf('تحصيل الكل')>=0) pay.textContent='تحصيل';
       b.addEventListener('click',function(ev){
         ev.preventDefault(); ev.stopPropagation();
         remind(this.getAttribute('data-name'));
       });
-      if(pay.parentNode) pay.parentNode.insertBefore(b, pay.nextSibling);
+      /* the name cell has the room; the actions cell is already off the phone screen */
+      var nameCell=tr.children[0];
+      if(nameCell){
+        var br=document.createElement('br');
+        nameCell.appendChild(br);
+        nameCell.appendChild(b);
+      } else if(pay.parentNode){
+        pay.parentNode.insertBefore(b, pay.nextSibling);
+      }
     }
   }
 
@@ -9389,17 +9396,6 @@ window.v27={open:openEditor,img:function(v,style){
       return r;
     };
   }
-
-  /* on a phone the four columns pushed the buttons off the screen; the invoice
-     count is the one column that can go, so the buttons stay reachable */
-  var st=document.createElement('style');
-  st.id='cred46';
-  st.textContent='@media (max-width:520px){'
-    +'#cred-host table th:nth-child(3), #cred-host table td:nth-child(3){display:none}'
-    +'#cred-host table th, #cred-host table td{padding:10px 7px}'
-    +'#cred-host table td:last-child{white-space:nowrap}'
-    +'}';
-  document.head.appendChild(st);
 
   var t=0;
   function tick(){
