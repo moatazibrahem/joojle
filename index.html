@@ -1454,7 +1454,7 @@ function render(){
 }
 function del(id){ if(!confirm('تحذف الحركة دي؟')) return; db=db.filter(function(x){return String(x.id)!==String(id)}); save(); }
 
-var BKEYS=['googl_shop_v1','googl_items_v1','googl_contacts_v1','googl_invoices_v1','googl_acc_v1','googl_emp_v1','googl_att_v1','googl_settings_v1','googl_users_v2','googl_log_v1','googl_returns_v1','googl_credit_v1','googl_auth_v1','googl_warranty_v1','googl_warrset_v1','googl_shifts_v1'];
+var BKEYS=['googl_shop_v1','googl_items_v1','googl_contacts_v1','googl_invoices_v1','googl_acc_v1','googl_emp_v1','googl_att_v1','googl_settings_v1','googl_users_v2','googl_log_v1','googl_returns_v1','googl_credit_v1','googl_auth_v1','googl_warranty_v1','googl_warrset_v1','googl_shifts_v1','googl_quotes_v1'];
 function bkPut(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 function exportData(){
   var all={}, i, v;
@@ -1710,7 +1710,7 @@ window.authInit=function(){
   var u=me();
   if(u){ lock.style.display='none'; afterLogin(); return; }
   lock.style.display='flex';
-  document.getElementById('au_pass').value='';
+  var _ap=document.getElementById('au_pass'); if(!_ap) return; _ap.value='';
   var a=users();
   if(!a.length){
     document.getElementById('lockTitle').textContent='أول مرة';
@@ -6305,7 +6305,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='52';
+  var BUILD='53';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -7626,7 +7626,8 @@ window.v27={open:openEditor,img:function(v,style){
   var KEYS=['googl_shop_v1','googl_items_v1','googl_contacts_v1','googl_invoices_v1',
             'googl_acc_v1','googl_emp_v1','googl_att_v1','googl_settings_v1',
             'googl_users_v2','googl_log_v1','googl_returns_v1','googl_credit_v1',
-            'googl_warranty_v1','googl_warrset_v1','googl_shifts_v1'];
+            'googl_warranty_v1','googl_warrset_v1','googl_shifts_v1',
+            'googl_quotes_v1'];
   var LAST='googl_lastbackup_v1';
   var SAFE='googl_before_restore_v1';
 
@@ -7670,6 +7671,7 @@ window.v27={open:openEditor,img:function(v,style){
         movements:counts['googl_shop_v1']||0,
         accounts:counts['googl_acc_v1']||0,
         employees:counts['googl_emp_v1']||0,
+        quotes:counts['googl_quotes_v1']||0,
         sales:Math.round(sales*100)/100,
         due:Math.round(due*100)/100,
         stockValue:Math.round(stockValue*100)/100
@@ -7696,7 +7698,7 @@ window.v27={open:openEditor,img:function(v,style){
     var size=download(pack,name);
     try{ localStorage.setItem(LAST, JSON.stringify({at:c.summary.at, date:c.summary.date, size:size, summary:c.summary})); }catch(e){}
     paintLast();
-    alert('النسخة اتنزلت: '+c.summary.items+' صنف، '+c.summary.invoices+' فاتورة، '+c.summary.contacts+' عميل، '+c.summary.movements+' حركة.');
+    alert('النسخة اتنزلت: '+c.summary.items+' صنف، '+c.summary.invoices+' فاتورة، '+c.summary.contacts+' عميل، '+c.summary.movements+' حركة، '+(c.summary.quotes||0)+' بيان أسعار.');
   }
 
   /* ---------- restore ---------- */
@@ -7717,6 +7719,7 @@ window.v27={open:openEditor,img:function(v,style){
       +'<div><span>حركات</span><b>'+(s.movements||0)+'</b></div>'
       +'<div><span>مبيعات</span><b>'+num(s.sales||0)+' ج</b></div>'
       +'<div><span>فاضل عند الناس</span><b>'+num(s.due||0)+' ج</b></div>'
+      +'<div><span>بيانات أسعار</span><b>'+(s.quotes||0)+'</b></div>'
       +'</div>'
       +'<p class="bk-warn">الاسترجاع بيرجّع البيانات اللى فى الملف زى ما هى، وبيستبدل اللى على الجهاز دلوقتى. قبل ما يبدأ، بينزّل نسخة من البيانات الحالية كنوع من الأمان.</p>'
       +'<div class="bk-acts"><button type="button" class="bk-main" id="bkGo">استرجع النسخة</button>'
