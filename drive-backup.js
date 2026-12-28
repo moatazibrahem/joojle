@@ -228,7 +228,14 @@
       });
     },
 
-    lastBackup: function(){ return meta().lastAt || null; }
+    lastBackup: function(){ return meta().lastAt || null; },
+
+    /* للمزامنة: نفس التوكن ونفس الفولدر */
+    _api: api,
+    _folder: ensureFolder,
+    _token: getToken,
+    _linked: function(){ return !!meta().linked; },
+    _status: status
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ window.DriveBackup.init(); });

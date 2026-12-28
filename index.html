@@ -454,7 +454,7 @@ tr.bill-open:hover td{background:#F4F8F4}
   <div class="top">
     <h1 id="ptitle">الرئيسية</h1>
     <div class="sp"></div>
-    <div class="chip"><i></i>البيانات محفوظة على الجهاز</div>
+    <div class="chip" id="sync_chip"><i></i>البيانات محفوظة على الجهاز</div>
     <button class="logout" onclick="logout()">خروج</button>
     <div class="avatar" id="avatar">م</div>
   </div>
@@ -762,6 +762,15 @@ tr.bill-open:hover td{background:#F4F8F4}
         </div>
         <p class="muted" id="drv_status" style="margin-top:10px">النسخة التلقائية على جوجل درايف مش مفعّلة — دوس «اربط جوجل» مرة واحدة</p>
         <p class="muted" id="count" style="margin-top:14px"></p>
+      </div>
+      <div class="card" style="margin-top:20px">
+        <h2>مزامنة بين الموبايل واللابتوب</h2>
+        <p class="muted" style="margin-bottom:16px">البرنامج بيحفظ نسخة واحدة مشتركة على جوجل درايف. أى بيعة تتسجل على جهاز تظهر على التانى لوحده، والمخزون والخزنة والأرصدة يفضلوا زي بعض. المزامنة بتحصل كل دقيقة والبرنامج مفتوح، وأول ما تفتحه.</p>
+        <div class="row">
+          <div><button class="btn" id="sync_btn" onclick="Sync.now()">زامن دلوقتى</button></div>
+          <div><button class="btn ghost" onclick="SyncHelp()">إزاى تشغّلها على الجهاز التانى؟</button></div>
+        </div>
+        <p class="muted" id="sync_status" style="margin-top:10px">المزامنة مش مفعّلة — دوس «اربط جوجل» فوق مرة واحدة</p>
       </div>
     </section>
   </div>
@@ -6311,7 +6320,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='61';
+  var BUILD='62';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -11026,5 +11035,6 @@ window.v60={scan:scan,isNum:isNum};
 
 </script>
 <script src="drive-backup.js"></script>
+<script src="sync.js"></script>
 </body>
 </html>
