@@ -756,6 +756,11 @@ tr.bill-open:hover td{background:#F4F8F4}
           <div><button class="btn ghost" onclick="document.getElementById('imp').click()">استرجاع نسخة</button>
           <input id="imp" type="file" accept=".json" class="hide" onchange="importData(this)"></div>
         </div>
+        <div class="row" style="margin-top:12px">
+          <div><button class="btn" id="drv_btn" onclick="DriveBackup.connect()">اربط جوجل</button></div>
+          <div><button class="btn ghost" onclick="DriveBackup.restore()">استرجاع من الدرايف</button></div>
+        </div>
+        <p class="muted" id="drv_status" style="margin-top:10px">النسخة التلقائية على جوجل درايف مش مفعّلة — دوس «اربط جوجل» مرة واحدة</p>
         <p class="muted" id="count" style="margin-top:14px"></p>
       </div>
     </section>
@@ -6306,7 +6311,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='60';
+  var BUILD='61';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -11020,5 +11025,6 @@ window.v60={scan:scan,isNum:isNum};
 })();
 
 </script>
+<script src="drive-backup.js"></script>
 </body>
 </html>
