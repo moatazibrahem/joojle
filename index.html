@@ -6305,7 +6305,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='50';
+  var BUILD='51';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -9773,6 +9773,235 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 else start();
 setTimeout(start,900);
 setTimeout(start,2500);
+})();
+
+</script>
+<script id="v51js">
+/* ===== v51: bring back the invoice's final shape =====
+   - the invoice sheet bar always carries «صورة للواتساب» + واتساب + A4 + 58 + 80
+   - saving an invoice opens the invoice editor again (the image that goes on WhatsApp)
+   - 80 mm thermal, next to the app's own 58 mm and A4                    */
+(function(){
+'use strict';
+function g(id){ return document.getElementById(id); }
+function E(t){ try{ return (typeof esc==='function')?esc(t):String(t==null?'':t); }catch(e){ return String(t==null?'':t); } }
+function M(n){ try{ return (typeof money==='function')?money(n):String(n); }catch(e){ return String(n); } }
+function Q(t){ try{ return (typeof qfmt==='function')?qfmt(t):String(t); }catch(e){ return String(t); } }
+function R2(n){ return Math.round((+n||0)*100)/100; }
+function SN(){ try{ if(window.SET && SET.shop) return SET.shop; }catch(e){} return 'جوجل'; }
+function SP(){ try{ if(window.SET && SET.phone) return SET.phone; }catch(e){} return ''; }
+
+function pageRule(txt){
+  var el=g('v51page');
+  if(!el){ el=document.createElement('style'); el.id='v51page'; document.head.appendChild(el); }
+  el.textContent=txt||'';
+}
+
+/* ---------- styles: our own thermal sheet at 58 or 80 mm ---------- */
+function css(){
+  if(g('v51css')) return;
+  var s=document.createElement('style'); s.id='v51css';
+  s.textContent=
+   '#r51Wrap{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:9850;background:#0A1611;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 8px 30px}'
+  +'#r51Wrap.on{display:block}'
+  +'#r51Bar{position:sticky;top:0;z-index:2;background:#0B3D2E;margin:0 -8px 10px;padding:10px 8px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.4)}'
+  +'#r51Bar button{border:0;border-radius:9px;padding:11px 14px;font-size:13.5px;font-weight:bold;font-family:inherit;cursor:pointer}'
+  +'#r51Print{background:#C9A227;color:#241C00}'
+  +'#r51Close{background:rgba(255,255,255,.9);color:#0B3D2E}'
+  +'#r51Hint{max-width:520px;margin:0 auto 10px;color:#EAEFE9;font-size:12px;line-height:1.7;text-align:center}'
+  +'#r51Paper{margin:0 auto;background:#fff;color:#000;box-sizing:border-box;box-shadow:0 10px 34px rgba(0,0,0,.35)}'
+  +'#r51Wrap.w58 #r51Paper{width:58mm;padding:3mm 5mm 6mm}'
+  +'#r51Wrap.w58 #r51Paper .r58-in{width:48mm}'
+  +'#r51Wrap.w80 #r51Paper{width:80mm;padding:3mm 6mm 6mm}'
+  +'#r51Wrap.w80 #r51Paper .r58-in{width:68mm}'
+  +'@media print{'
+  +'body.r51-open #r51Wrap{display:block !important;position:static;background:#fff;padding:0;overflow:visible}'
+  +'body.r51-open #r51Bar,body.r51-open #r51Hint{display:none !important}'
+  +'body.r51-open #r51Paper{box-shadow:none;margin:0}'
+  +'body.r51-open.w58 #r51Paper{width:58mm;padding:2mm 5mm 4mm}'
+  +'body.r51-open.w58 #r51Paper .r58-in{width:48mm}'
+  +'body.r51-open.w80 #r51Paper{width:80mm;padding:2mm 6mm 4mm}'
+  +'body.r51-open.w80 #r51Paper .r58-in{width:68mm}'
+  +'body.r51-open .wrap,body.r51-open #nav,body.r51-open .top,body.r51-open #v26bar,body.r51-open #sheetWrap,body.r51-open #pkSheet,body.r51-open #ivWrap,body.r51-open #r58Wrap,body.r51-open #qWrap{display:none !important}'
+  +'}'
+  +'@media screen and (max-width:820px){'
+  +'#sh_img{order:7;flex:1 1 0;font-size:12px;padding:9px 4px}'
+  +'#sh_80{order:8;flex:1 1 0;font-size:12px;padding:9px 4px}'
+  +'}';
+  document.head.appendChild(s);
+}
+
+/* ---------- the receipt itself (same classes the app's 58 mm uses) ---------- */
+function receiptHtml(v){
+  var h='<div class="r58-in">';
+  h+='<div class="r58-shop">'+E(SN())+'</div>';
+  h+='<div class="r58-tag">أنظمة كاميرات المراقبة</div>';
+  if(SP()) h+='<div class="r58-phone">'+E(SP())+'</div>';
+  h+='<div class="r58-hr"></div>';
+  h+='<div class="r58-kv"><span>فاتورة</span><b>'+E(v.no||'')+'</b></div>';
+  h+='<div class="r58-kv"><span>التاريخ</span><b><bdi>'+E(v.date||'')+'</bdi></b></div>';
+  if(v.cust) h+='<div class="r58-kv"><span>العميل</span><b>'+E(v.cust)+'</b></div>';
+  h+='<div class="r58-hr"></div>';
+  var tot=0;
+  (v.lines||[]).forEach(function(l){
+    var q=+l.qty||0, p=+l.price||0, t=R2(q*p); tot+=t;
+    h+='<div class="r58-it">'+E(l.name)+'</div>';
+    h+='<div class="r58-iq"><span>'+Q(q)+' × '+M(p)+'</span><span>'+M(t)+' ج</span></div>';
+  });
+  h+='<div class="r58-hr"></div>';
+  var total=R2(+v.total||tot), paid=R2(+v.paid||0), rest=R2(total-paid);
+  h+='<div class="r58-tot"><span>الإجمالي</span><span>'+M(total)+' ج</span></div>';
+  if(paid>0) h+='<div class="r58-kv"><span>المدفوع</span><b>'+M(paid)+' ج</b></div>';
+  if(rest>0) h+='<div class="r58-kv"><span>الفاضل</span><b>'+M(rest)+' ج</b></div>';
+  h+='<div class="r58-hr"></div>';
+  if(v.note) h+='<div class="r58-note">'+E(v.note)+'</div>';
+  h+='<div class="r58-thx">شكراً لتعاملكم معنا</div>';
+  h+='<div class="r58-end">'+E(SN())+(SP()?' · '+E(SP()):'')+'</div>';
+  h+='</div>';
+  return h;
+}
+
+function printReceipt(mm){
+  document.body.classList.add('r51-open');
+  pageRule('@media print{@page{size:'+mm+'mm auto;margin:0}}');
+  var done=function(){
+    document.body.classList.remove('r51-open');
+    pageRule('');
+    window.removeEventListener('afterprint',done);
+  };
+  window.addEventListener('afterprint',done);
+  setTimeout(function(){ try{ window.print(); }catch(e){} },80);
+}
+
+function openThermal(v,mm){
+  if(!v) return;
+  mm=(+mm===80)?80:58;
+  css();
+  var w=g('r51Wrap');
+  if(!w){ w=document.createElement('div'); w.id='r51Wrap'; document.body.appendChild(w); }
+  w.className='on '+(mm===80?'w80':'w58');
+  w.innerHTML='<div id="r51Bar">'
+    +'<button id="r51Print">طباعة '+mm+' مم</button>'
+    +'<button id="r51Close">إغلاق</button></div>'
+    +'<div id="r51Hint">لو الطابعة بلوتوث: اضغط طباعة، وبعدين اختار الطابعة من نافذة الطباعة. مقاس الورق '+mm+' مم.</div>'
+    +'<div id="r51Paper">'+receiptHtml(v)+'</div>';
+  g('r51Print').onclick=function(){ printReceipt(mm); };
+  g('r51Close').onclick=function(){ w.classList.remove('on'); };
+  w.scrollTop=0;
+}
+window.open80=function(v){ openThermal(v,80); };
+window.open58b=function(v){ openThermal(v,58); };
+
+/* ---------- the sheet bar always carries every button ---------- */
+function fixBar(){
+  var bar=g('sheetBar'); if(!bar) return;
+  var wa=g('sh_wa');
+  if(!g('sh_img')){
+    var b=document.createElement('button');
+    b.id='sh_img'; b.type='button'; b.textContent='صورة للواتساب';
+    b.style.cssText='background:linear-gradient(135deg,#128C4A,#0E7A40);color:#fff;border:0';
+    b.onclick=function(){
+      var v=null; try{ v=window.v25&&v25.cur?v25.cur():null; }catch(e){}
+      if(v && window.v27 && window.v27.open) window.v27.open(v);
+    };
+    if(wa && wa.parentNode) wa.parentNode.insertBefore(b,wa);
+    else bar.insertBefore(b,bar.firstChild);
+  }
+  if(!g('sh_80')){
+    var c=document.createElement('button');
+    c.id='sh_80'; c.type='button'; c.textContent='طباعة 80 مم';
+    c.style.cssText='background:rgba(255,255,255,.16);color:#fff;border:0';
+    c.onclick=function(){
+      var v=null; try{ v=window.v25&&v25.cur?v25.cur():null; }catch(e){}
+      if(v) openThermal(v,80);
+    };
+    var b58=g('sh_58');
+    if(b58 && b58.parentNode) b58.parentNode.insertBefore(c,b58.nextSibling);
+    else bar.appendChild(c);
+  }
+}
+
+/* ---------- 80 mm inside the invoice editor as well ---------- */
+function editorInvoice(){
+  var no=((g('iv-no')||{}).textContent||'').trim();
+  var inv=null;
+  try{ (window.invoices||[]).forEach(function(x){ if(String(x.no||'').trim()===no) inv=x; }); }catch(e){}
+  return inv;
+}
+function fixEditor(){
+  var b58=g('iv-58');
+  if(!b58 || g('iv-80')) return;
+  var b=document.createElement('button');
+  b.id='iv-80'; b.type='button'; b.textContent='طباعة 80 مم';
+  b.onclick=function(){ var v=editorInvoice(); if(v) openThermal(v,80); };
+  if(b58.parentNode) b58.parentNode.insertBefore(b,b58.nextSibling);
+}
+function watchEditor(){
+  try{
+    new MutationObserver(function(){ try{ if(g('ivWrap')) fixEditor(); }catch(e){} })
+      .observe(document.body,{childList:true,subtree:true});
+  }catch(e){}
+}
+function wrapEditor(){
+  if(!window.v27 || typeof window.v27.open!=='function' || window.v27.open.__v51) return;
+  var o=window.v27.open;
+  var w=function(){
+    var r=o.apply(this,arguments);
+    try{ setTimeout(fixEditor,80); }catch(e){}
+    return r;
+  };
+  w.__v51=true;
+  window.v27.open=w;
+}
+
+/* ---------- saving an invoice brings back the editor (the WhatsApp image) ---------- */
+function wrapSaveBill(){
+  var sb=window.saveBill;
+  if(typeof sb!=='function' || sb.__v51) return;
+  var w=function(){
+    var before=0;
+    try{ before=(window.invoices||[]).length; }catch(e){}
+    var r=sb.apply(this,arguments);
+    try{
+      var arr=window.invoices||[];
+      if(arr.length>before){
+        var v=arr[arr.length-1];
+        setTimeout(function(){
+          try{ if(window.v27 && window.v27.open) window.v27.open(v); }catch(e){}
+        },140);
+      }
+    }catch(e){}
+    return r;
+  };
+  w.__v51=true;
+  window.saveBill=w;
+}
+
+function wrapOpenSheet(){
+  if(!window.v25 || typeof window.v25.open!=='function' || window.v25.open.__v51) return;
+  var o=window.v25.open;
+  var w=function(){
+    var r=o.apply(this,arguments);
+    try{ fixBar(); }catch(e){}
+    return r;
+  };
+  w.__v51=true;
+  window.v25.open=w;
+}
+
+function start(){
+  css();
+  wrapOpenSheet();
+  wrapSaveBill();
+  wrapEditor();
+  watchEditor();
+  fixBar();
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+else start();
+setTimeout(start,600);
+setTimeout(start,1800);
+setTimeout(start,3500);
 })();
 
 </script>
