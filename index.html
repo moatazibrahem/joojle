@@ -6320,7 +6320,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='63';
+  var BUILD='64';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -11108,6 +11108,364 @@ window.v63print=function(){
 };
 
 window.v63={notice:notice};
+})();
+
+</script>
+<script id="v64js">
+/* ===== v64: عقود الصيانة ===== */
+(function(){
+'use strict';
+var KEY='googl_maint_v1';
+function g(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function M(n){ return (Math.round((+n||0)*100)/100).toLocaleString('en-US'); }
+function SN(){ try{ var v=(window.SET&&SET.shop); if(v&&String(v).trim()) return v; }catch(e){} return 'جوجل'; }
+function SP(){ try{ var v=(window.SET&&SET.phone); if(v&&String(v).trim()) return v; }catch(e){} return '01118900863'; }
+function SA(){ try{ var v=(window.SET&&SET.addr); if(v&&String(v).trim()) return v; }catch(e){} return 'الوادي الجديد / الخارجة / القلقان'; }
+function list(){ try{ var a=JSON.parse(localStorage.getItem(KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function save(a){ try{ localStorage.setItem(KEY, JSON.stringify(a)); }catch(e){} }
+function uid(){ return 'mnt'+Date.now()+Math.floor(Math.random()*900+100); }
+function p2(n){ return (n<10?'0':'')+n; }
+function dmy(s){ var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||'')); return m?(m[3]+'/'+m[2]+'/'+m[1]):String(s||''); }
+function iso(d){ return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); }
+function addMonths(startIso,m){
+  var m0=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(startIso||''));
+  if(!m0) return '';
+  var d=new Date(+m0[1], +m0[2]-1, +m0[3]);
+  d.setMonth(d.getMonth()+(+m||0));
+  return iso(d);
+}
+function today(){ return iso(new Date()); }
+function toast(msg,ms){
+  try{
+    var t=g('mntToast');
+    if(!t){ t=document.createElement('div'); t.id='mntToast'; t.className='iv-toast'; document.body.appendChild(t); }
+    t.innerHTML=msg; t.className='iv-toast on';
+    clearTimeout(window.__mntT);
+    window.__mntT=setTimeout(function(){ t.className='iv-toast'; }, ms||3400);
+  }catch(e){}
+}
+function nextNo(){
+  var a=list(), mx=0;
+  a.forEach(function(c){ var m=/(\d+)/.exec(String(c.no||'')); if(m) mx=Math.max(mx,+m[1]); });
+  return 'M-'+(mx+1);
+}
+
+/* ---------- the screen ---------- */
+function ensure(){
+  if(g('tab-mnt')) return;
+  var wrap=document.querySelector('.wrap');
+  if(!wrap) return;
+  var sec=document.createElement('section');
+  sec.id='tab-mnt'; sec.className='hide';
+  sec.innerHTML=
+     '<div class="card">'
+    +'  <h2>عقود الصيانة <em id="mnt-count"></em></h2>'
+    +'  <p class="muted" style="margin-bottom:12px">عقد لكل عميل: المدة والسعر والأجهزة المشمولة وجدول الزيارات. يتطبع A4 ويتحفظ مع بيانات المحل، ويدخل في النسخة الاحتياطية.</p>'
+    +'  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">'
+    +'    <button class="btn" id="mnt-new">عقد صيانة جديد</button>'
+    +'  </div>'
+    +'  <div id="mnt-list"></div>'
+    +'</div>'
+    +'<div class="card" id="mnt-card" style="display:none">'
+    +'  <h2 id="mnt-card-t">عقد جديد</h2>'
+    +'  <div class="row">'
+    +'    <div><label>اسم العميل</label><input id="mnt-cust" list="dl_cust" placeholder="اسم العميل" autocomplete="off"><datalist id="dl_cust"></datalist></div>'
+    +'    <div><label>الموبايل</label><input id="mnt-phone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx"></div>'
+    +'  </div>'
+    +'  <div class="row">'
+    +'    <div><label>العنوان</label><input id="mnt-addr" placeholder="العنوان بالتفصيل"></div>'
+    +'    <div><label>تاريخ بداية العقد</label><input id="mnt-start" type="date"></div>'
+    +'  </div>'
+    +'  <div class="row3">'
+    +'    <div><label>مدة العقد</label><select id="mnt-months"><option value="6">6 شهور</option><option value="12" selected>سنة</option><option value="24">سنتين</option><option value="36">3 سنين</option></select></div>'
+    +'    <div><label>عدد الزيارات في السنة</label><select id="mnt-visits"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>12</option></select></div>'
+    +'    <div><label>قيمة العقد (ج)</label><input id="mnt-price" type="number" inputmode="decimal" value="0" min="0" step="50"></div>'
+    +'  </div>'
+    +'  <div><label>الأجهزة المشمولة</label><textarea id="mnt-equip" rows="3" placeholder="مثال: 4 كاميرات خارجية + DVR 8 قنوات + الباور"></textarea></div>'
+    +'  <div><label>ملاحظات على العقد (اختياري)</label><textarea id="mnt-notes" rows="2" placeholder="أي اتفاق خاص بالعميل"></textarea></div>'
+    +'  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'
+    +'    <button class="btn" id="mnt-save">حفظ العقد</button>'
+    +'    <button class="btn ghost" id="mnt-cancel">إلغاء</button>'
+    +'  </div>'
+    +'</div>';
+  wrap.appendChild(sec);
+
+  g('mnt-new').onclick=function(){ openForm(null); };
+  g('mnt-cancel').onclick=function(){ g('mnt-card').style.display='none'; };
+  g('mnt-save').onclick=saveForm;
+  g('mnt-phone').addEventListener('blur',function(){ /* v57/v60 handle digits */ });
+  g('mnt-cust').addEventListener('change',fillFromContacts);
+  g('mnt-cust').addEventListener('blur',fillFromContacts);
+
+  /* the nav entry */
+  var nav=g('nav');
+  if(nav && !nav.querySelector('a[data-tab="mnt"]')){
+    var ic='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="9 15 11 17 15 13"/></svg>';
+    var war=nav.querySelector('a[data-tab="war"]');
+    var html='<a data-tab="mnt">'+ic+'عقود الصيانة</a>';
+    if(war && war.insertAdjacentHTML) war.insertAdjacentHTML('afterend',html);
+    else nav.insertAdjacentHTML('beforeend',html);
+  }
+  /* the home tile */
+  try{
+    if(window.APPS && !window.APPS.some(function(a){ return a[0]==='mnt'; })){
+      window.APPS.push(['mnt','عقود الصيانة','c4','<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="9 15 11 17 15 13"/>']);
+      if(typeof window.buildApps==='function') window.buildApps();
+    }
+  }catch(e){}
+  /* backup + sync */
+  try{ if(window.BKEYS && window.BKEYS.indexOf(KEY)<0) window.BKEYS.push(KEY); }catch(e){}
+  renderList();
+}
+
+function fillFromContacts(){
+  try{
+    var nm=String(g('mnt-cust').value||'').trim(); if(!nm) return;
+    var arr=window.contacts||[]; var hit=null;
+    for(var i=0;i<arr.length;i++){ if(String(arr[i].name||'').trim()===nm){ hit=arr[i]; break; } }
+    if(!hit) return;
+    if(hit.phone && !String(g('mnt-phone').value||'').trim()) g('mnt-phone').value=hit.phone;
+    if(hit.addr && !String(g('mnt-addr').value||'').trim()) g('mnt-addr').value=hit.addr;
+  }catch(e){}
+}
+
+function renderList(){
+  var host=g('mnt-list'); if(!host) return;
+  var a=list();
+  a.sort(function(x,y){ return String(y.start||'').localeCompare(String(x.start||'')); });
+  g('mnt-count').textContent=a.length?('('+a.length+')'):'';
+  if(!a.length){ host.innerHTML='<p class="muted">مفيش عقود لسه. دوس «عقد صيانة جديد».</p>'; return; }
+  var h='';
+  a.forEach(function(c){
+    var end=addMonths(c.start,c.months);
+    var live=end && end>=today();
+    h+='<div class="mnt-row" style="border:1px solid #E2E8E1;border-radius:12px;padding:12px;margin-bottom:10px;background:#fff">'
+      +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap">'
+      +'<div><b style="font-size:14px">'+esc(c.no||'')+' — '+esc(c.cust||'بدون اسم')+'</b>'
+      +'<div class="muted" style="font-size:12px;margin-top:4px">'+dmy(c.start)+' لمدة '+esc(c.months)+' شهر · '+esc(c.visits)+' زيارة في السنة · '+M(c.price)+' ج</div>'
+      +'<div style="font-size:12px;margin-top:2px;'+(live?'color:#0B6B45':'color:#9A3412')+'">'+(live?('ساري حتى '+dmy(end)):('خلص في '+dmy(end)))+'</div></div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+      +'<button class="mini" data-a="pr" data-id="'+esc(c.id)+'">طباعة العقد</button>'
+      +'<button class="mini" data-a="wa" data-id="'+esc(c.id)+'">واتساب</button>'
+      +'<button class="mini" data-a="ed" data-id="'+esc(c.id)+'">تعديل</button>'
+      +'<button class="mini" data-a="del" data-id="'+esc(c.id)+'">حذف</button>'
+      +'</div></div></div>';
+  });
+  host.innerHTML=h;
+  host.onclick=function(ev){
+    var b=ev.target && ev.target.closest ? ev.target.closest('button[data-a]') : null;
+    if(!b) return;
+    var id=b.getAttribute('data-id'), act=b.getAttribute('data-a');
+    var rec=list().filter(function(x){ return String(x.id)===String(id); })[0];
+    if(!rec) return;
+    if(act==='pr') printContract(rec);
+    else if(act==='ed') openForm(rec);
+    else if(act==='wa') waContract(rec);
+    else if(act==='del'){
+      if(!confirm('تحذف عقد '+rec.no+' للعميل '+rec.cust+'؟')) return;
+      save(list().filter(function(x){ return String(x.id)!==String(id); }));
+      renderList(); toast('العقد اتحذف');
+    }
+  };
+}
+
+var EDIT=null;
+function openForm(rec){
+  ensure();
+  EDIT=rec||null;
+  g('mnt-card').style.display='';
+  g('mnt-card-t').textContent=rec?('تعديل عقد '+rec.no):'عقد جديد';
+  g('mnt-cust').value=rec?rec.cust||'':'';
+  g('mnt-phone').value=rec?rec.cphone||'':'';
+  g('mnt-addr').value=rec?rec.caddr||'':'';
+  g('mnt-start').value=(rec&&rec.start)?rec.start:today();
+  g('mnt-months').value=rec?String(rec.months||12):'12';
+  g('mnt-visits').value=rec?String(rec.visits||4):'4';
+  g('mnt-price').value=rec?(+rec.price||0):0;
+  g('mnt-equip').value=rec?rec.equip||'':'';
+  g('mnt-notes').value=rec?rec.notes||'':'';
+  try{ fillDl(); }catch(e){}
+  try{ g('mnt-cust').focus(); }catch(e){}
+  g('mnt-card').scrollIntoView({block:'start'});
+}
+
+function fillDl(){
+  var dl=g('dl_cust'); if(!dl) return;
+  var arr=window.contacts||[], h='';
+  arr.forEach(function(c){ if(c && c.name) h+='<option value="'+esc(c.name)+'"></option>'; });
+  if(h) dl.innerHTML=h;
+}
+
+function saveForm(){
+  var cust=String(g('mnt-cust').value||'').trim();
+  if(!cust){ toast('اكتب اسم العميل'); g('mnt-cust').focus(); return; }
+  var start=String(g('mnt-start').value||'').trim()||today();
+  var rec={
+    id: EDIT?EDIT.id:uid(),
+    no: EDIT?EDIT.no:nextNo(),
+    cust: cust,
+    cphone: String(g('mnt-phone').value||'').trim(),
+    caddr: String(g('mnt-addr').value||'').trim(),
+    start: start,
+    months: +g('mnt-months').value||12,
+    visits: +g('mnt-visits').value||4,
+    price: +g('mnt-price').value||0,
+    equip: String(g('mnt-equip').value||'').trim(),
+    notes: String(g('mnt-notes').value||'').trim(),
+    at: new Date().toISOString()
+  };
+  var a=list();
+  if(EDIT){
+    for(var i=0;i<a.length;i++){ if(String(a[i].id)===String(rec.id)){ a[i]=rec; break; } }
+  } else {
+    a.push(rec);
+  }
+  save(a);
+  g('mnt-card').style.display='none';
+  EDIT=null;
+  renderList();
+  toast('العقد اتحفظ — '+rec.no);
+}
+
+/* ---------- the printed contract ---------- */
+function css(){
+  if(g('mntCss')) return;
+  var st=document.createElement('style'); st.id='mntCss';
+  st.textContent=
+    '#mntPrint{display:none}'
+   +'@media print{'
+   +' body.mnt-printing > *:not(#mntPrint){display:none!important}'
+   +' body.mnt-printing{background:#fff!important;margin:0!important;padding:0!important}'
+   +' body.mnt-printing #mntPrint{display:block!important;position:static;background:#fff;color:#000;'
+   +'width:100%!important;max-width:none!important;margin:0!important;padding:0!important;box-shadow:none!important;border:0!important;border-radius:0!important}'
+   +'}'
+   +'.mnt-p{font-family:"PlexAr",Tahoma,Arial,sans-serif;direction:rtl;color:#111;background:#fff;padding:10mm 12mm;font-size:11.4pt;line-height:1.75}'
+   +'.mnt-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:2px solid #0B3D2E;padding-bottom:6px;margin-bottom:12px}'
+   +'.mnt-h b{font-size:18pt;color:#0B3D2E;display:block;line-height:1.2}'
+   +'.mnt-h span{font-size:9.5pt;color:#555}'
+   +'.mnt-h .r{text-align:left;font-size:9.5pt;color:#333;line-height:1.6}'
+   +'.mnt-title{text-align:center;font-size:16pt;font-weight:700;letter-spacing:.5px;margin:6px 0 2px}'
+   +'.mnt-meta{display:flex;justify-content:space-between;font-size:10pt;color:#333;margin-bottom:10px}'
+   +'.mnt-t{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:10.6pt}'
+   +'.mnt-t td,.mnt-t th{border:1px solid #BBB;padding:6px 8px;vertical-align:top}'
+   +'.mnt-t th{background:#F2F4F1;font-weight:700}'
+   +'.mnt-s{font-weight:700;margin:12px 0 4px;font-size:11.4pt;color:#0B3D2E}'
+   +'.mnt-box{border:1px solid #BBB;border-radius:6px;padding:8px 10px;white-space:pre-wrap;font-size:10.6pt}'
+   +'.mnt-ol{margin:4px 18px 0 0;padding:0;font-size:10.4pt}'
+   +'.mnt-ol li{margin-bottom:4px}'
+   +'.mnt-sign{display:flex;gap:20px;margin-top:22px}'
+   +'.mnt-sign > div{flex:1;text-align:center;font-size:10.2pt}'
+   +'.mnt-sign .line{border-top:1px solid #333;margin-top:26px;padding-top:4px}'
+   +'.mnt-foot{text-align:center;font-size:9pt;color:#555;margin-top:16px;border-top:1px dashed #BBB;padding-top:6px}';
+  document.head.appendChild(st);
+}
+
+function contractHtml(c){
+  var end=addMonths(c.start,c.months);
+  var perYear=+c.visits||0;
+  var every=perYear>0?(Math.round(12/perYear*10)/10):0;
+  var h='<div class="mnt-p">';
+  h+='<div class="mnt-h"><div><b>'+esc(SN())+'</b><span>أنظمة كاميرات المراقبة · توريد وتركيب</span></div>'
+   +'<div class="r"><div>'+esc(SP())+'</div><div>'+esc(SA())+'</div></div></div>';
+  h+='<div class="mnt-title">عقد صيانة</div>';
+  h+='<div class="mnt-meta"><span>رقم العقد: '+esc(c.no||'')+'</span><span>تاريخ التحرير: '+dmy(c.at?c.at.slice(0,10):today())+'</span></div>';
+  h+='<table class="mnt-t">'
+   +'<tr><th style="width:34%">الطرف الأول (المحل)</th><td>'+esc(SN())+' — '+esc(SP())+' — '+esc(SA())+'</td></tr>'
+   +'<tr><th>الطرف الثاني (العميل)</th><td>'+esc(c.cust||'')+(c.cphone?(' — '+esc(c.cphone)):'')+(c.caddr?(' — '+esc(c.caddr)):'')+'</td></tr>'
+   +'</table>';
+  h+='<div class="mnt-s">الأجهزة المشمولة بالصيانة</div>';
+  h+='<div class="mnt-box">'+(c.equip?esc(c.equip):'—')+'</div>';
+  h+='<div class="mnt-s">مدة العقد والزيارات</div>';
+  h+='<table class="mnt-t">'
+   +'<tr><th style="width:22%">بداية العقد</th><td style="width:28%">'+dmy(c.start)+'</td><th style="width:22%">مدة العقد</th><td>'+esc(c.months)+' شهر</td></tr>'
+   +'<tr><th>نهاية العقد</th><td>'+dmy(end)+'</td><th>عدد الزيارات</th><td>'+perYear+' زيارة في السنة'+(every?(' (زيارة كل '+every+' شهر)'):'')+'</td></tr>'
+   +'<tr><th>قيمة العقد</th><td colspan="3">'+M(c.price)+' ج</td></tr>'
+   +'</table>';
+  h+='<div class="mnt-s">بنود العقد</div>';
+  h+='<ol class="mnt-ol">'
+   +'<li>يلتزم الطرف الأول بصيانة الأجهزة المذكورة أعلاه وتنظيفها وضبطها خلال عدد الزيارات المتفق عليها.</li>'
+   +'<li>يتم الاتفاق على موعد الزيارة قبلها بـ 24 ساعة على الأقل، والزيارة غير المستخدمة لا تُرحّل للسنة التالية.</li>'
+   +'<li>الاستجابة للأعطال الطارئة خلال 48 ساعة من الإبلاغ على رقم المحل.</li>'
+   +'<li>العقد يشمل المصنعية والفحص والضبط، ولا يشمل ثمن قطع الغيار التالفة إلا بعد موافقة العميل على سعرها قبل التركيب.</li>'
+   +'<li>الأجهزة المضافة بعد توقيع العقد تُحسب باتفاق منفصل.</li>'
+   +'<li>لا يشمل العقد أعمال الحفر أو تمديد أسلاك جديدة أو نقل الأجهزة من مكانها.</li>'
+   +'<li>في حال إلغاء العقد من جانب العميل لا تُرد قيمة الاشتراك المتبقية.</li>'
+   +'<li>يُعد هذا العقد ساريًا من تاريخ بدايته وحتى نهايته المذكورة أعلاه.</li>'
+   +'</ol>';
+  if(c.notes) h+='<div class="mnt-s">ملاحظات</div><div class="mnt-box">'+esc(c.notes)+'</div>';
+  h+='<div class="mnt-sign"><div>توقيع الطرف الثاني (العميل)<div class="line"></div></div><div>توقيع الطرف الأول (المحل)<div class="line"></div></div></div>';
+  h+='<div class="mnt-foot">'+esc(SN())+' · '+esc(SP())+' — هذا العقد محرر من نسختين بيد كل طرف.</div>';
+  h+='</div>';
+  return h;
+}
+
+function printContract(c){
+  css();
+  var host=g('mntPrint');
+  if(!host){ host=document.createElement('div'); host.id='mntPrint'; document.body.appendChild(host); }
+  host.innerHTML=contractHtml(c);
+  var page=g('mntPage');
+  if(!page){ page=document.createElement('style'); page.id='mntPage'; document.head.appendChild(page); }
+  page.textContent='@media print{@page{size:A4 portrait;margin:0}}';
+  document.body.classList.add('mnt-printing');
+  var done=function(){
+    document.body.classList.remove('mnt-printing');
+    page.textContent='';
+    window.removeEventListener('afterprint',done);
+  };
+  window.addEventListener('afterprint',done);
+  setTimeout(function(){
+    try{ window.print(); }catch(e){ toast('الطباعة مش متاحة على الجهاز ده'); }
+    setTimeout(done,1500);
+  },120);
+}
+
+function waContract(c){
+  var end=addMonths(c.start,c.months);
+  var L=['أهلاً '+c.cust+'،','عقد صيانة من '+SN()+' رقم '+c.no+'.',
+         'المدة: '+c.months+' شهر من '+dmy(c.start)+' لحد '+dmy(end)+'.',
+         'الزيارات: '+c.visits+' زيارة في السنة.',
+         'القيمة: '+M(c.price)+' ج.'];
+  if(c.equip) L.push('الأجهزة: '+c.equip);
+  L.push('لو محتاج تغيّر حاجة كلمني على '+SP()+'.');
+  var num='';
+  try{ num=(typeof window.normPhone==='function')?window.normPhone(c.cphone||''):String(c.cphone||'').replace(/[^0-9]/g,''); }catch(e){ num=String(c.cphone||'').replace(/[^0-9]/g,''); }
+  if(!num){ toast('مفيش رقم موبايل للعميل — اكتبه في العقد الأول.'); return; }
+  var url='https://wa.me/'+num+'?text='+encodeURIComponent(L.join('\n'));
+  var w=window.open(url,'_blank');
+  if(!w) toast('واتساب فتح في نفس الشاشة');
+}
+
+/* ---------- navigation ---------- */
+function showMnt(){
+  var secs=document.querySelectorAll('.wrap > section');
+  for(var i=0;i<secs.length;i++){ secs[i].className=(secs[i].id==='tab-mnt')?'':'hide'; }
+  var as=document.querySelectorAll('#nav a');
+  for(var j=0;j<as.length;j++){ as[j].className=(as[j].getAttribute('data-tab')==='mnt')?'on':''; }
+  var t=g('ptitle'); if(t) t.textContent='عقود الصيانة';
+  try{ window.scrollTo(0,0); }catch(e){}
+  renderList();
+}
+function hookGo(){
+  if(!window.go || window.go.__mnt) return;
+  var orig=window.go;
+  var wrapped=function(k){
+    if(k==='mnt'){ ensure(); showMnt(); return; }
+    return orig.apply(this,arguments);
+  };
+  wrapped.__mnt=1;
+  window.go=wrapped;
+}
+
+function start(){
+  ensure();
+  hookGo();
+  try{ new MutationObserver(function(){ hookGo(); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+else start();
+window.Maint={list:list,open:openForm,print:printContract,show:function(){ try{ window.go('mnt'); }catch(e){} }};
 })();
 
 </script>
