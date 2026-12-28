@@ -6320,7 +6320,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='67';
+  var BUILD='68';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -11861,6 +11861,419 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
   try{ mo.observe(document.body,{childList:true,subtree:false}); }catch(e){}
 
   window.v67={search:run, build:build};
+})();
+
+</script>
+<script id="v68js">
+/* ===== v68: العقد على الواتساب صورة ===== */
+(function(){
+  if(window.__v68) return; window.__v68=1;
+
+  function gid(i){ return document.getElementById(i); }
+  function s(v){ return v==null?'':String(v); }
+  function esc(v){ return s(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function SN(){ try{ var v=(window.SET&&SET.shop); if(v&&String(v).trim()) return v; }catch(e){} return 'جوجل'; }
+  function SP(){ try{ var v=(window.SET&&SET.phone); if(v&&String(v).trim()) return v; }catch(e){} return '01118900863'; }
+  function SA(){ try{ var v=(window.SET&&(SET.addr||SET.address)); if(v&&String(v).trim()) return v; }catch(e){} return 'أسيوط'; }
+  function DMY(v){
+    try{ if(typeof dmy==='function') return dmy(v); }catch(e){}
+    var d=s(v).slice(0,10).split('-'); return d.length===3?(d[2]+'/'+d[1]+'/'+d[0]):s(v);
+  }
+  function addM(v,m){
+    var t=s(v).slice(0,10).split('-');
+    if(t.length!==3) return s(v);
+    var y=+t[0], mo=+t[1]-1, d=+t[2];
+    if(!y) return s(v);
+    mo+=Math.round((+m||0)*10)/10;
+    var whole=Math.floor(mo), frac=mo-whole;
+    var nd=new Date(y, whole, d);
+    if(frac) nd=new Date(nd.getTime()+Math.round(frac*30.44*86400000));
+    var p2=function(n){ return (n<10?'0':'')+n; };
+    return nd.getFullYear()+'-'+p2(nd.getMonth()+1)+'-'+p2(nd.getDate());
+  }
+  function MON(v,m){ return addM(v,m); }
+  function MONEY(v){ var t=Math.round((+v||0)*100)/100; try{ return t.toLocaleString('en-US'); }catch(e){ return String(t); } }
+  function TODAY(){ try{ if(typeof today==='function') return today(); }catch(e){} var d=new Date(),p=function(n){return (n<10?'0':'')+n;}; return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); }
+  function TOST(t){ try{ if(typeof toast==='function'){ toast(t); return; } }catch(e){} }
+
+  var CLAUSES=[
+    'يلتزم الطرف الأول بصيانة الأجهزة المذكورة أعلاه وتنظيفها وضبطها خلال عدد الزيارات المتفق عليها.',
+    'يتم الاتفاق على موعد الزيارة قبلها بـ 24 ساعة على الأقل، والزيارة غير المستخدمة لا تُرحّل للسنة التالية.',
+    'الاستجابة للأعطال الطارئة خلال 48 ساعة من الإبلاغ على رقم المحل.',
+    'العقد يشمل المصنعية والفحص والضبط، ولا يشمل ثمن قطع الغيار التالفة إلا بعد موافقة العميل على سعرها قبل التركيب.',
+    'الأجهزة المضافة بعد توقيع العقد تُحسب باتفاق منفصل.',
+    'لا يشمل العقد أعمال الحفر أو تمديد أسلاك جديدة أو نقل الأجهزة من مكانها.',
+    'في حال إلغاء العقد من جانب العميل لا تُرد قيمة الاشتراك المتبقية.',
+    'يُعد هذا العقد ساريًا من تاريخ بدايته وحتى نهايته المذكورة أعلاه.'
+  ];
+
+  /* ---------- the A4 contract as a picture ---------- */
+  function drawContract(c){
+    var S=2, W=600;
+    var CHAR='#313131', CREAM='#FEFBEC', GREY='#E8E8E8', AMB='#B47736',
+        TAN='#EDD7C0', GOLD='#AD7A3B', INK='#141414', MUT='#6E6E6E';
+    var PLEX='PlexAr,Tahoma,Arial,sans-serif', K=0.9565;
+    function F(w,sz){ return w+' '+(Math.round(sz*K*10)/10)+'px '+PLEX; }
+    var mc=document.createElement('canvas').getContext('2d');
+    function wrap(txt,font,maxW){
+      mc.font=font; txt=s(txt);
+      if(!txt) return [''];
+      if(mc.measureText(txt).width<=maxW) return [txt];
+      var ws=txt.split(/\s+/), out=[], cur='';
+      for(var i=0;i<ws.length;i++){
+        var t=cur?cur+' '+ws[i]:ws[i];
+        if(!cur || mc.measureText(t).width<=maxW) cur=t;
+        else { out.push(cur); cur=ws[i]; }
+      }
+      if(cur) out.push(cur);
+      return out.length?out:[txt];
+    }
+    var end=addM(c.start, c.months);
+    var perYear=+c.visits||0;
+    var every=perYear>0?(Math.round(12/perYear*10)/10):0;
+    var visits=[];
+    for(var vi=0;vi<perYear;vi++) visits.push(addM(c.start, Math.round(vi*(12/perYear)*10)/10));
+    var party=s(c.cust||'')+(c.cphone?(' — '+s(c.cphone)):'')+(c.caddr?(' — '+s(c.caddr)):'');
+    var partyLines=wrap(party, F(400,12.4), 512);
+    var equipLines=wrap(c.equip?s(c.equip):'—', F(400,12.4), 528);
+    var noteLines=c.notes?wrap(s(c.notes), F(400,12.4), 528):[];
+    var clauseLines=[];
+    for(var j=0;j<CLAUSES.length;j++) clauseLines.push(wrap(CLAUSES[j], F(400,11.8), 500));
+    var visitRows=Math.ceil(visits.length/4);
+    var HDR=150, TITLE=92;
+
+    function paint(ctx,H){
+      var y;
+      function fit(txt,w,sz,maxW){
+        var q=sz; mc.font=F(w,q);
+        while(q>8 && mc.measureText(txt).width>maxW){ q-=0.5; mc.font=F(w,q); }
+        ctx.font=F(w,q);
+      }
+      function trunc(txt,w,sz,maxW){
+        var t=s(txt), q=sz; mc.font=F(w,q);
+        if(mc.measureText(t).width<=maxW){ ctx.font=F(w,q); return t; }
+        while(q>9){ q-=0.5; mc.font=F(w,q); if(mc.measureText(t).width<=maxW){ ctx.font=F(w,q); return t; } }
+        ctx.font=F(w,q);
+        while(t.length>1 && mc.measureText(t+'…').width>maxW) t=t.slice(0,-1);
+        return t+'…';
+      }
+      function label(yy,txt){
+        ctx.textAlign='right'; ctx.fillStyle=GOLD; ctx.font=F(700,13.2);
+        ctx.fillText(txt,576,yy);
+        ctx.strokeStyle='#E4D9BF'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(24,yy+8); ctx.lineTo(576,yy+8); ctx.stroke();
+        return yy+28;
+      }
+      ctx.textBaseline='alphabetic';
+      ctx.fillStyle=CREAM; ctx.fillRect(0,0,W,H||1200);
+
+      /* header */
+      ctx.fillStyle=CHAR; ctx.fillRect(0,0,W,HDR);
+      ctx.textAlign='right';
+      ctx.fillStyle=GOLD; fit(SN(),700,26,250); ctx.fillText(SN(),576,58);
+      ctx.fillStyle='#C9C3B8'; fit('أنظمة كاميرات المراقبة · توريد وتركيب',400,10.6,250);
+      ctx.fillText('أنظمة كاميرات المراقبة · توريد وتركيب',576,78);
+      ctx.fillStyle='#4E4E4E'; ctx.fillRect(24,96,552,1);
+      function hcol(cx,lab,val){
+        ctx.textAlign='center';
+        ctx.fillStyle='#BDB7AC'; ctx.font=F(400,10.4); ctx.fillText(lab,cx,116);
+        ctx.fillStyle='#EFE9DC'; fit(s(val||''),700,12.6,168); ctx.fillText(s(val||''),cx,134);
+      }
+      hcol(470,'العنوان',SA());
+      hcol(300,'رقم الهاتف',SP());
+      hcol(120,'التاريخ',DMY(c.at? s(c.at).slice(0,10) : TODAY()));
+
+      /* title */
+      y=HDR+12;
+      ctx.textAlign='right';
+      ctx.fillStyle=GOLD; fit('عقد صيانة',700,38,260); ctx.fillText('عقد صيانة',576,y+34);
+      ctx.fillStyle=INK; ctx.font=F(700,12.6);
+      ctx.fillText('رقم العقد: '+s(c.no||''),576,y+56);
+      ctx.textAlign='left'; ctx.fillStyle=MUT; ctx.font=F(400,11.4);
+      ctx.fillText('نسخة للعميل',24,y+56);
+      y+=TITLE;
+
+      /* parties */
+      y=label(y,'الطرفان');
+      ctx.textAlign='right'; ctx.fillStyle=MUT; ctx.font=F(400,11.4);
+      ctx.fillText('الطرف الأول (المحل)',576,y);
+      ctx.fillStyle=INK; ctx.font=F(400,12.4);
+      ctx.fillText(trunc(SN()+' — '+SP()+' — '+SA(),400,12.4,512),576,y+18);
+      ctx.fillStyle=MUT; ctx.font=F(400,11.4);
+      ctx.fillText('الطرف الثاني (العميل)',576,y+40);
+      ctx.fillStyle=INK;
+      for(var p=0;p<partyLines.length;p++){ ctx.font=F(400,12.4); ctx.fillText(partyLines[p],576,y+58+p*17); }
+      y+=58+partyLines.length*17+10;
+
+      /* equipment */
+      y=label(y,'الأجهزة المشمولة بالصيانة');
+      ctx.fillStyle=INK;
+      for(var e=0;e<equipLines.length;e++){ ctx.font=F(400,12.4); ctx.fillText(equipLines[e],576,y+e*17); }
+      y+=equipLines.length*17+18;
+
+      /* term table */
+      y=label(y,'مدة العقد والزيارات');
+      var rows=[
+        ['بداية العقد',DMY(c.start),'مدة العقد',(+c.months||0)+' شهر'],
+        ['نهاية العقد',DMY(end),'عدد الزيارات',perYear+' زيارة'+(every?(' · كل '+every+' شهر'):'')],
+        ['قيمة العقد',MONEY(c.price)+' ج','','']
+      ];
+      for(var r=0;r<rows.length;r++){
+        var ry=y+r*30;
+        ctx.fillStyle=(r%2)?GREY:CREAM; ctx.fillRect(20,ry,556,30);
+        ctx.fillStyle=AMB; ctx.fillRect(20,ry,4,30);
+        ctx.textAlign='right'; ctx.fillStyle=MUT; ctx.font=F(700,11.4);
+        ctx.fillText(rows[r][0],552,ry+20);
+        ctx.fillStyle=INK; ctx.font=F(700,12.2);
+        ctx.fillText(trunc(rows[r][1],400,12.2,rows[r][3]?140:400),446,ry+20);
+        if(rows[r][3]){
+          ctx.fillStyle=MUT; ctx.font=F(700,11.4);
+          ctx.fillText(rows[r][2],296,ry+20);
+          ctx.fillStyle=INK; ctx.font=F(700,12.2);
+          ctx.fillText(trunc(rows[r][3],400,12.2,186),238,ry+20);
+        }
+      }
+      y+=rows.length*30+8;
+
+      /* visits */
+      if(visits.length){
+        y=label(y,'جدول الزيارات');
+        var cw=131, gap=8;
+        for(var v=0;v<visits.length;v++){
+          var row=Math.floor(v/4), col=v%4;
+          var bx=24+col*(cw+gap), by=y+row*32;
+          ctx.fillStyle=TAN; ctx.fillRect(bx,by,cw,26);
+          ctx.fillStyle='#2A1D0C'; ctx.textAlign='center'; ctx.font=F(700,11.4);
+          ctx.fillText('زيارة '+(v+1)+': '+DMY(visits[v]), bx+cw/2, by+17);
+        }
+        y+=visitRows*32+8;
+      }
+
+      /* clauses */
+      y=label(y,'بنود العقد');
+      ctx.textAlign='right';
+      for(var cl=0;cl<clauseLines.length;cl++){
+        ctx.fillStyle=GOLD; ctx.font=F(700,11.8);
+        ctx.fillText((cl+1)+'.',576,y+2);
+        ctx.fillStyle=INK; ctx.font=F(400,11.8);
+        for(var ln=0;ln<clauseLines[cl].length;ln++) ctx.fillText(clauseLines[cl][ln],560,y+2+ln*16);
+        y+=clauseLines[cl].length*16+7;
+      }
+      y+=10;
+
+      /* notes */
+      if(noteLines.length){
+        y=label(y,'ملاحظات');
+        ctx.fillStyle=INK;
+        for(var n=0;n<noteLines.length;n++){ ctx.font=F(400,12.4); ctx.fillText(noteLines[n],576,y+n*17); }
+        y+=noteLines.length*17+10;
+      }
+
+      /* signatures */
+      var sy=y+44;
+      ctx.strokeStyle='#3A3A3A'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(310,sy); ctx.lineTo(566,sy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(34,sy); ctx.lineTo(280,sy); ctx.stroke();
+      ctx.fillStyle=MUT; ctx.font=F(400,11.2); ctx.textAlign='center';
+      ctx.fillText('توقيع الطرف الثاني (العميل)',438,sy+18);
+      ctx.fillText('توقيع الطرف الأول (المحل)',157,sy+18);
+      y=sy+40;
+
+      /* footer */
+      ctx.fillStyle='#8A8A8A'; ctx.font=F(400,10.2); ctx.textAlign='center';
+      ctx.fillText(SN()+' · '+SP()+' — هذا العقد محرر من نسختين بيد كل طرف.',300,y+18);
+      return y+34;
+    }
+
+    /* first pass measures, second pass draws on a canvas that fits */
+    var probe=document.createElement('canvas'); probe.width=W*S; probe.height=10;
+    var pctx=probe.getContext('2d'); pctx.scale(S,S);
+    var need=Math.ceil(paint(pctx,1400));
+
+    var cv=document.createElement('canvas');
+    cv.width=W*S; cv.height=Math.round(need*S);
+    var ctx=cv.getContext('2d'); ctx.scale(S,S);
+    paint(ctx,need);
+    return cv;
+  }
+
+  /* ---------- blob + share ---------- */
+  function toBlob(cv){
+    return new Promise(function(res){
+      try{ cv.toBlob(function(b){ res(b); },'image/png'); }catch(e){ res(null); }
+    });
+  }
+  function fileName(c){
+    var no=s(c.no||'contract').replace(/[\\/:*?"<>|\s]+/g,'-');
+    return 'عقد-صيانة-'+no+'.png';
+  }
+  function saveBlob(blob,name){
+    try{ if(typeof download==='function'){ download(blob,name); return true; } }catch(e){}
+    try{
+      var a=document.createElement('a'), u=URL.createObjectURL(blob);
+      a.href=u; a.download=name; document.body.appendChild(a); a.click();
+      setTimeout(function(){ try{ URL.revokeObjectURL(u); a.remove(); }catch(e){} },1200);
+      return true;
+    }catch(e){ return false; }
+  }
+  function waNum(p){
+    var d=s(p).replace(/[^0-9]/g,'');
+    if(!d) return '';
+    if(d.indexOf('00')===0) d=d.slice(2);
+    if(/^0/.test(d)) return '20'+d.slice(1);
+    if(d.length===10 && d.charAt(0)==='1') return '20'+d;
+    return d;
+  }
+  function openChat(url,note){
+    try{ if(typeof openWa==='function'){ openWa(url,note); return true; } }catch(e){}
+    var w=null; try{ w=window.open(url,'_blank'); }catch(e){}
+    if(!w){ try{ location.href=url; }catch(e){} }
+    if(note) TOST(note);
+    return true;
+  }
+
+  function caption(c){
+    var end=MON(c.start,c.months);
+    var perYear=+c.visits||0;
+    var L=['أهلاً '+s(c.cust||'')+'،',
+           'عقد صيانة رقم '+s(c.no||'')+' من '+SN()+'.',
+           'المدة: '+(+c.months||0)+' شهر من '+DMY(c.start)+' لـ '+DMY(end)+'.',
+           'الزيارات: '+perYear+' زيارة في السنة.',
+           'القيمة: '+MONEY(c.price)+' ج.'];
+    L.push('الصورة فيها العقد كامل — لو تمام ابعتلي موافقتك.');
+    return L.join('\n');
+  }
+
+  /* ---------- the sheet ---------- */
+  var BLOB=null, CURC=null;
+  function css(){
+    if(gid('v68css')) return;
+    var st=document.createElement('style'); st.id='v68css';
+    st.textContent=
+      '#v68w{position:fixed;inset:0;z-index:1500;display:none;background:rgba(12,24,18,.55);align-items:flex-start;justify-content:center;padding:14px;overflow:auto;direction:rtl}'+
+      '#v68w.on{display:flex}'+
+      '#v68c{background:#fff;border-radius:16px;max-width:520px;width:100%;padding:14px;font-family:inherit;box-shadow:0 18px 40px rgba(0,0,0,.25)}'+
+      '#v68c h3{margin:0 0 4px;font-size:15.5px;color:#0B3D2E}'+
+      '#v68c .sub{font-size:12px;color:#6b7a70;margin-bottom:10px}'+
+      '#v68img{width:100%;border:1px solid #E6E9E4;border-radius:10px;display:block;background:#FEFBEC}'+
+      '#v68c label{display:block;font-size:12px;color:#4c5a52;margin:10px 0 4px;font-weight:700}'+
+      '#v68c textarea{width:100%;min-height:96px;border:1.5px solid #E2E8E1;border-radius:10px;padding:9px;font-family:inherit;font-size:12.5px;line-height:1.6;resize:vertical;box-sizing:border-box}'+
+      '#v68c .acts{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap}'+
+      '#v68c .acts button{flex:1 1 46%;border-radius:11px;padding:12px 8px;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;border:1.5px solid #0B3D2E;background:#fff;color:#0B3D2E}'+
+      '#v68c .acts button.main{background:#0B3D2E;color:#fff}'+
+      '#v68c .acts button.plain{border-color:#DDE3DD;color:#556;flex:1 1 100%}'+
+      '#v68say{font-size:12px;color:#0B3D2E;margin-top:8px;min-height:16px}';
+    document.head.appendChild(st);
+  }
+
+  function say(t){ var e=gid('v68say'); if(e) e.textContent=t||''; }
+
+  function close(){ var w=gid('v68w'); if(w) w.classList.remove('on'); BLOB=null; }
+
+  function open(c){
+    css();
+    var w=gid('v68w');
+    if(!w){
+      w=document.createElement('div'); w.id='v68w';
+      w.innerHTML='<div id="v68c">'
+        +'<h3 id="v68t">العقد صورة</h3>'
+        +'<div class="sub">الصورة دي هي نفس ورقة العقد المطبوعة — تبعتها للعميل على واتساب.</div>'
+        +'<div id="v68imgWrap"><img id="v68img" alt=""></div>'
+        +'<label>نص الرسالة اللي معاها</label>'
+        +'<textarea id="v68msg"></textarea>'
+        +'<div class="acts"><button id="v68wa" class="main">ابعت واتساب</button>'
+        +'<button id="v68save">حفظ الصورة</button>'
+        +'<button id="v68close" class="plain">إغلاق</button></div>'
+        +'<div id="v68say"></div>'
+        +'</div>';
+      document.body.appendChild(w);
+      gid('v68close').onclick=close;
+      w.addEventListener('click',function(ev){ if(ev.target===w) close(); });
+    }
+    CURC=c; BLOB=null;
+    gid('v68t').textContent='عقد '+s(c.no||'')+' — '+s(c.cust||'');
+    gid('v68msg').value=String(c.msg||'').trim()||caption(c);
+    gid('v68msg').oninput=function(){ try{ c.msg=this.value; saveRec(c); }catch(e){} };
+    gid('v68img').removeAttribute('src');
+    gid('v68say').textContent='بجهّز الصورة…';
+    w.classList.add('on');
+
+    var cv=null;
+    try{ cv=drawContract(c); }catch(e){ cv=null; }
+    if(!cv){ gid('v68say').textContent='الصورة مش جاهزة على الجهاز ده — هستخدم نص.'; wire(c,null); return; }
+    toBlob(cv).then(function(blob){
+      if(!blob){ gid('v68say').textContent='الصورة مش جاهزة — جرب تاني.'; wire(c,null); return; }
+      BLOB=blob;
+      var u=URL.createObjectURL(blob);
+      gid('v68img').src=u;
+      gid('v68say').textContent='';
+      wire(c,blob);
+    });
+  }
+
+  function wire(c,blob){
+    gid('v68save').onclick=function(){
+      if(!blob){ say('مفيش صورة — استخدم النص.'); return; }
+      saveBlob(blob,fileName(c));
+      say('الصورة اتحفظت في التنزيلات: '+fileName(c));
+    };
+    gid('v68wa').onclick=async function(){
+      var ta=gid('v68msg');
+      var txt=(ta && String(ta.value||'').trim())?String(ta.value).trim():caption(c);
+      var name=fileName(c), num=waNum(c.cphone||'');
+      if(blob && navigator.canShare){
+        try{
+          var file=new File([blob],name,{type:'image/png'});
+          if(navigator.canShare({files:[file]})){
+            say('بيفتح شريط المشاركة — اختار واتساب وبعدين العميل، والصورة متحددة.');
+            await navigator.share({files:[file],text:txt,title:name});
+            say('تمام — اختار العميل ودوس إرسال.');
+            return;
+          }
+        }catch(e){
+          if(e && e.name==='AbortError'){ say('اتلغت — مفيش حاجة اتبعتت.'); return; }
+        }
+      }
+      /* fallback: save the picture, open the chat, and leave a note on screen */
+      if(blob) saveBlob(blob,name);
+      if(!num){ say('الصورة اتحفظت في التنزيلات. مفيش رقم للعميل — ضيفه في العقد.'); return; }
+      openChat('https://wa.me/'+num+'?text='+encodeURIComponent(txt),
+               'الصورة اتحفظت في التنزيلات — افتح واتساب وارفعها من المعرض');
+      say('الصورة اتحفظت في التنزيلات — ارفعها في المحادثة.');
+    };
+  }
+
+  function saveRec(c){
+    try{
+      var a=JSON.parse(localStorage.getItem('googl_maint_v1')||'[]');
+      for(var i=0;i<a.length;i++){ if(String(a[i].id)===String(c.id)){ a[i].msg=c.msg; break; } }
+      localStorage.setItem('googl_maint_v1',JSON.stringify(a));
+    }catch(e){}
+  }
+
+  /* ---------- take over the واتساب button on contracts ---------- */
+  function hook(){
+    var host=document.getElementById('tab-mnt');
+    if(!host || host.__v68) return;
+    host.__v68=1;
+    host.addEventListener('click',function(ev){
+      var b=ev.target && ev.target.closest ? ev.target.closest('button[data-a="wa"]') : null;
+      if(!b) return;
+      if(b.closest('#mnt-due')) return;      /* the reminder rows keep their text message */
+      var id=b.getAttribute('data-id');
+      var rec=null;
+      try{
+        var a=JSON.parse(localStorage.getItem('googl_maint_v1')||'[]');
+        for(var i=0;i<a.length;i++){ if(String(a[i].id)===String(id)) rec=a[i]; }
+      }catch(e){}
+      if(!rec) return;
+      ev.preventDefault(); ev.stopPropagation();
+      open(rec);
+    }, true);
+  }
+
+  if(!hook()){ var iv=setInterval(hook,400); setTimeout(function(){ clearInterval(iv); },12000); }
+  window.v68={open:open,draw:drawContract,cap:caption};
 })();
 
 </script>
