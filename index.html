@@ -6305,7 +6305,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='57';
+  var BUILD='58';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -9635,7 +9635,7 @@ function paper(q){
     +'</div>';
   h+='<table class="sh-tbl"><thead><tr><th class="n">م</th><th>الصنف</th><th class="c">العدد</th><th class="p">سعر القطعة</th><th class="t">الإجمالي</th></tr></thead><tbody>'+rows+'</tbody></table>';
   h+='<div class="sh-tot"><table><tr class="grand"><td>الإجمالي</td><td>'+M(tot)+' ج</td></tr></table></div>';
-  h+='<div class="sh-note">بيان أسعار مش فاتورة. الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة السلك.</div>';
+  h+='<div class="sh-note">بيان أسعار مش فاتورة. الأسعار سارية ٧ أيام من تاريخ البيان.</div>';
   h+='<div class="sh-gap"></div>';
   h+='<div class="sh-sign"><div><span>توقيع العميل</span></div><div><span>توقيع البائع</span></div><div class="sh-stamp">'+E(SN())+'<br>ختم المحل</div></div>';
   h+='<div class="sh-foot"><span><b>'+E(SN())+'</b> · '+E(SP())+'</span><span>شكراً لتعاملكم معنا</span></div>';
@@ -9686,7 +9686,7 @@ function waText(q){
   L.push('----------------------------');
   L.push('الإجمالي: '+M(Math.round(t*100)/100)+' ج');
   L.push('');
-  L.push('الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة السلك.');
+  L.push('الأسعار سارية ٧ أيام من تاريخ البيان.');
   L.push('لو محتاج تغيّر حاجة كلمني على '+SP()+'.');
   return L.join('\n');
 }
@@ -10251,7 +10251,7 @@ function quoteText(q){
   L.push('----------------------------');
   L.push('الإجمالي: '+M(R2(t))+' ج');
   L.push('');
-  L.push('الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة السلك.');
+  L.push('الأسعار سارية ٧ أيام من تاريخ البيان.');
   if(SP()) L.push('لو محتاج تغيّر حاجة كلمني على '+SP()+'.');
   return L.join('\n');
 }
@@ -10304,7 +10304,7 @@ function qThermalHtml(q){
   h+='<div class="r58-hr"></div>';
   h+='<div class="r58-tot"><span>الإجمالي</span><span>'+M(R2(tot))+' ج</span></div>';
   h+='<div class="r58-hr"></div>';
-  h+='<div class="r58-note">بيان أسعار مش فاتورة — الأسعار سارية ٧ أيام، وغير شاملة السلك.</div>';
+  h+='<div class="r58-note">بيان أسعار مش فاتورة — الأسعار سارية ٧ أيام.</div>';
   h+='<div class="r58-thx">شكراً لتعاملكم معنا</div>';
   h+='<div class="r58-end">'+E(SN())+(SP()?' · '+E(SP()):'')+'</div>';
   h+='</div>';
@@ -10447,7 +10447,7 @@ function say(msg,ms){
 }
 
 /* ---------- the quote picture, drawn the way the invoice picture is drawn ---------- */
-var NOTE='الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة السلك.';
+var NOTE='الأسعار سارية ٧ أيام من تاريخ البيان.';
 function drawQuote(q){
   var S=2, W=600;
   var CHAR='#313131', CREAM='#FEFBEC', GREY='#E8E8E8', AMB='#B47736', AMB2='#DA8D3B', AMB3='#F8B56C',
