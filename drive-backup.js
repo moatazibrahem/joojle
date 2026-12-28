@@ -10,6 +10,24 @@
   var DUE_MS = 20 * 3600 * 1000; /* النسخة اليومية: أول فتحة بعد 20 ساعة */
 
   var token = null, tokenClient = null, gisLoading = null;
+  var TOK_KEY = 'googl_drive_tok_v1';
+  var gestureAt = 0;             /* آخر مرة دُس فيها زرار بنفسه */
+
+  function loadTok(){
+    try{
+      var o = JSON.parse(sessionStorage.getItem(TOK_KEY) || 'null');
+      if (o && o.value && o.exp > Date.now() + 60000) token = { value: o.value, exp: o.exp };
+    }catch(e){}
+  }
+  function saveTok(){
+    try{
+      if (token) sessionStorage.setItem(TOK_KEY, JSON.stringify(token));
+      else sessionStorage.removeItem(TOK_KEY);
+    }catch(e){}
+  }
+  function tokenValid(){ return !!(token && token.exp > Date.now() + 60000); }
+  function markGesture(){ gestureAt = Date.now(); }
+  function gestureRecent(){ return (Date.now() - gestureAt) < 120000; }
 
   function $(id){ return document.getElementById(id); }
   function pad(n){ return (n < 10 ? '0' : '') + n; }
@@ -41,9 +59,12 @@
 
   /* لازم تتندّه من ضغطة زرار لو interactive=1 */
   function getToken(interactive){
+    loadTok();
     return loadGis().then(function(){
       return new Promise(function(res, rej){
-        if (token && token.exp > Date.now() + 60000) return res(token.value);
+        if (tokenValid()) return res(token.value);
+        /* مفيش توكن صالح: ممنوع نفتح شاشة جوجل من غير ما هو يدوس بنفسه */
+        if (!interactive && !gestureRecent()) return rej(new Error('need-tap'));
         if (!tokenClient){
           tokenClient = google.accounts.oauth2.initTokenClient({
             client_id: CLIENT_ID,
@@ -54,6 +75,7 @@
         tokenClient.callback = function(r){
           if (r && r.access_token){
             token = { value: r.access_token, exp: Date.now() + (r.expires_in ? r.expires_in * 1000 : 3000000) };
+            saveTok();
             res(token.value);
           } else {
             rej(new Error((r && r.error) || 'no_token'));
@@ -73,7 +95,7 @@
       opts.headers.Authorization = 'Bearer ' + tk;
       return fetch('https://www.googleapis.com' + path, opts);
     }).then(function(r){
-      if (r.status === 401){ token = null; throw new Error('auth'); }
+      if (r.status === 401){ token = null; saveTok(); throw new Error('auth'); }
       if (!r.ok) return r.text().then(function(t){ throw new Error(String(t).slice(0, 160)); });
       return r;
     });
@@ -200,6 +222,7 @@
     /* اربط جوجل: أول مرة بتظهر شاشة الموافقة، وبعدها بيعمل نسخة على طول.
        لو مربوط خلاص: بيعمل نسخة دلوقتي من غير شاشة. */
     connect: function(){
+      markGesture();
       var first = !meta().linked;
       status('بيتصل بجوجل...');
       getToken(first).then(function(){ return doBackup(); })['catch'](function(e){
@@ -208,6 +231,7 @@
     },
 
     restore: function(){
+      markGesture();
       getToken(false).then(function(){ return listBackups(); }).then(function(files){
         if (!files.length){ alert('مفيش نسخ على الدرايف لسه'); return; }
         showPicker(files);
@@ -218,13 +242,21 @@
 
     /* النسخة اليومية: بتتنادى أول ما البرنامج يفتح */
     init: function(){
+      loadTok();
       var m = meta();
       if (!m.linked){ status('النسخة التلقائية على جوجل درايف مش مفعّلة — دوس «اربط جوجل» مرة واحدة'); return; }
       var due = !m.lastAt || (Date.now() - new Date(m.lastAt).getTime()) > DUE_MS;
       if (!due){ status('آخر نسخة على الدرايف: ' + fmt(m.lastAt)); return; }
+      /* مش بنفتح شاشة جوجل لوحده. لو الجلسة فيها توكن ساري بنعمل النسخة،
+         وإلا بنستنى ضغطة منه على الزرار. */
+      if (!tokenValid()){
+        status('نسخة النهاردة مستنية — دوس «نسخة على الدرايف دلوقتي»');
+        return;
+      }
       status('بيحفظ نسخة على الدرايف...');
-      doBackup()['catch'](function(){
-        status('النسخة اليومية محتاجة تدوس «اربط جوجل»');
+      doBackup()['catch'](function(e){
+        if (String((e && e.message) || e) === 'need-tap'){ status('نسخة النهاردة مستنية — دوس «نسخة على الدرايف دلوقتي»'); return; }
+        status('النسخة اليومية محتاجة تدوس «نسخة على الدرايف دلوقتي»');
       });
     },
 
@@ -235,6 +267,8 @@
     _folder: ensureFolder,
     _token: getToken,
     _linked: function(){ return !!meta().linked; },
+    _tokenValid: tokenValid,
+    _markGesture: markGesture,
     _status: status
   };
 

@@ -553,6 +553,10 @@
   }
   function setStatusErr(s, e){
     var m = String((e && e.message) || e || '');
+    if (m === 'need-tap'){
+      status('المزامنة جاهزة — دوس «زامن دلوقتى» عشان جوجل يفتح مرة', 'المزامنة جاهزة');
+      return;
+    }
     if (m === 'auth' || m === 'no_token' || m === 'popup' || m === 'no-drive'){
       status('المزامنة محتاجة تدوس «اربط جوجل» فوق مرة واحدة', 'المزامنة مش مفعّلة');
       return;
@@ -655,6 +659,11 @@
       status('المزامنة مش مفعّلة — دوس «اربط جوجل» فوق مرة واحدة', 'البيانات على الجهاز');
       return;
     }
+    if (!(window.DriveBackup && window.DriveBackup._tokenValid && window.DriveBackup._tokenValid())){
+      /* مفيش توكن ساري في الجلسة: منفتحش شاشة جوجل من نفسنا */
+      status('المزامنة جاهزة — دوس «زامن دلوقتى» عشان جوجل يفتح مرة', 'المزامنة جاهزة');
+      return;
+    }
     status(s.lastAt ? ('آخر مزامنة ' + fmt(s.lastAt) + ' — بيزامن دلوقتي...') : 'بيزامن دلوقتي...', 'بيزامن...');
     tick();
     if (timer) clearInterval(timer);
@@ -675,7 +684,7 @@
 
   window.Sync = {
     init: init,
-    now: function(){ return tick(); },
+    now: function(){ if (window.DriveBackup && window.DriveBackup._markGesture) window.DriveBackup._markGesture(); return tick(); },
     status: status,
     last: function(){ return loadState().lastAt || null; },
     _tick: tick,
@@ -691,11 +700,18 @@
       }
     }, 500);
   }, true);
-  setInterval(function(){ if (!timer && linked()) init(); }, 15000);
+  setInterval(function(){
+    if (!linked()) return;
+    if (window.DriveBackup && window.DriveBackup._tokenValid && !window.DriveBackup._tokenValid()) return;
+    if (!timer) init();
+  }, 15000);
+  function canRunSilently(){
+    return !!(window.DriveBackup && window.DriveBackup._tokenValid && window.DriveBackup._tokenValid());
+  }
   document.addEventListener('visibilitychange', function(){
-    if (!document.hidden && linked()) tick();
+    if (!document.hidden && linked() && canRunSilently()) tick();
   });
-  window.addEventListener('online', function(){ if (linked()) tick(); });
+  window.addEventListener('online', function(){ if (linked() && canRunSilently()) tick(); });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(init, 2500); });
   else setTimeout(init, 2500);
