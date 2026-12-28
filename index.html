@@ -6306,7 +6306,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='59';
+  var BUILD='60';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -10947,6 +10947,76 @@ function start(){
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
 window.v57={digits:digits,renameItem:renameItem,scan:scan};
+})();
+
+</script>
+<script id="v60js">
+/* ===== v60: خانة الرقم بتتفرّغ لوحدها لما تبقى صفر ===== */
+(function(){
+'use strict';
+var ZEROS={'0':1,'0.0':1,'0.00':1,'0.000':1,'0,0':1,'0,00':1,'٠':1};
+
+function isNum(el){
+  try{
+    if(!el || el.tagName!=='INPUT') return false;
+    if(el.readOnly || el.disabled) return false;
+    var t=String(el.type||'').toLowerCase();
+    if(t==='tel'||t==='date'||t==='password'||t==='file'||t==='checkbox'||t==='radio'||t==='range'||t==='search') return false;
+    if(el.id && /^(au_|iv_phone)/.test(el.id)) return false;
+    if(t==='number') return true;
+    var im=String(el.getAttribute('inputmode')||'').toLowerCase();
+    if(im==='numeric'||im==='decimal') return true;
+    return false;
+  }catch(e){ return false; }
+}
+
+function selectAll(el){
+  try{ el.select(); }catch(e){}
+  try{ el.setSelectionRange(0, String(el.value||'').length); }catch(e){}
+}
+
+function bind(el){
+  if(!el || el.__v60 || !isNum(el)) return;
+  el.__v60=1;
+  el.addEventListener('focus',function(){
+    var v=String(el.value==null?'':el.value).trim();
+    if(v==='' ) return;
+    if(ZEROS[v]===1){ el.value=''; el.__v60zero=1; return; }
+    /* رقم حقيقي: نحدده كله عشان الكتابة تستبدله */
+    setTimeout(function(){ selectAll(el); },0);
+    selectAll(el);
+  });
+  el.addEventListener('blur',function(){
+    var v=String(el.value==null?'':el.value).trim();
+    if(v===''){
+      el.value='0';
+      try{ el.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){}
+      try{ el.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){}
+    }
+    el.__v60zero=0;
+  });
+  /* لو كتب حرف مش رقم في خانة رقم، منسيبش الخانة فاضية على الفاضي */
+  el.addEventListener('input',function(){
+    var v=String(el.value||'');
+    if(v==='' ) el.__v60empty=1; else el.__v60empty=0;
+  });
+}
+
+function scan(){
+  try{
+    var all=document.querySelectorAll('input');
+    for(var i=0;i<all.length;i++) bind(all[i]);
+  }catch(e){}
+}
+
+function start(){
+  scan();
+  try{ new MutationObserver(function(){ scan(); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+  setTimeout(scan,800);
+  setTimeout(scan,2500);
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+window.v60={scan:scan,isNum:isNum};
 })();
 
 </script>
