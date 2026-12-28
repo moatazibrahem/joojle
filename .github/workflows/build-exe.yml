@@ -1,0 +1,17 @@
+name: build-exe
+on:
+  push:
+    paths:
+      - build-exe.sh
+      - .github/workflows/build-exe.yml
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build windows exe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash build-exe.sh
