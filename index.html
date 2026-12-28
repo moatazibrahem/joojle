@@ -1308,14 +1308,16 @@ function saveSettings(){
 }
 function applySettings(){
   var el=document.getElementById('st_shop');
-  if(el){ el.value=SET.shop; document.getElementById('st_phone').value=SET.phone;
-    document.getElementById('st_addr').value=SET.addr; document.getElementById('st_footer').value=SET.footer;
-    document.getElementById('st_paper').value=SET.paper; }
+  if(el){ el.value=SET.shop;
+    var _sp=document.getElementById('st_phone'); if(_sp) _sp.value=SET.phone;
+    var _sa=document.getElementById('st_addr'); if(_sa) _sa.value=SET.addr;
+    var _sf=document.getElementById('st_footer'); if(_sf) _sf.value=SET.footer;
+    var _spap=document.getElementById('st_paper'); if(_spap) _spap.value=SET.paper; }
   var b=document.querySelector('.brand b'); if(b) b.textContent=SET.shop;
   var t=document.getElementById('ptitle');
   var ps=document.getElementById('pagestyle');
   var size = SET.paper==='a4' ? 'A4 portrait' : (SET.paper+'mm auto');
-  ps.textContent='@media print{@page{size:'+size+';margin:'+(SET.paper==='a4'?'12mm':'3mm')+'}}';
+  if(ps) ps.textContent='@media print{@page{size:'+size+';margin:'+(SET.paper==='a4'?'12mm':'3mm')+'}}';
 }
 function esc(t){ return String(t==null?'':t).replace(/[&<>]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
 function printInvoice(id){
@@ -3468,26 +3470,54 @@ function sheetHtml(v){
 function paint(v){
   var wrap=document.getElementById('sheetWrap');
   if(!wrap) return;
+  if(!document.getElementById('sheetPaper') || !document.getElementById('sheetBar')) ensureSheet();
   document.getElementById('sheetPaper').innerHTML=sheetHtml(v);
   var inp=document.getElementById('sh_phone');
   if(inp) inp.value=custPhone(v)||'';
   document.getElementById('sheetBar').querySelector('b').textContent='فاتورة '+(v.no||'')+' — '+(v.cust||'');
 }
 var PAGE_SAVED=null;
+/* v49: the invoice sheet must exist before anything opens it */
+function ensureSheet(){
+  var w=document.getElementById('sheetWrap');
+  if(!w){ w=document.createElement('div'); w.id='sheetWrap'; document.body.appendChild(w); }
+  if(!document.getElementById('sheetBar')){
+    var b=document.createElement('div'); b.id='sheetBar';
+    b.innerHTML='<b>فاتورة</b>'
+      +'<input id="sh_phone" type="tel" inputmode="tel" placeholder="موبايل العميل">'
+      +'<button id="sh_wa">ابعت الفاتورة على واتساب</button>'
+      +'<button id="sh_a4">طباعة A4</button>'
+      +'<button id="sh_58">طباعة 58 مم</button>'
+      +'<button id="sh_close">إغلاق</button>';
+    w.insertBefore(b, w.firstChild||null);
+  }
+  if(!document.getElementById('sheetPaper')){
+    var pp=document.createElement('div'); pp.id='sheetPaper'; w.appendChild(pp);
+  }
+  var e;
+  e=document.getElementById('sh_wa'); if(e && !e.__v49){ e.__v49=1; e.onclick=sendWa; }
+  e=document.getElementById('sh_a4'); if(e && !e.__v49){ e.__v49=1; e.onclick=function(){ printA4(); }; }
+  e=document.getElementById('sh_58'); if(e && !e.__v49){ e.__v49=1; e.onclick=function(){ open58(CUR); }; }
+  e=document.getElementById('sh_close'); if(e && !e.__v49){ e.__v49=1; e.onclick=closeSheet; }
+  e=document.getElementById('sh_phone'); if(e && !e.__ph49){ e.__ph49=1; e.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); sendWa(); } }); }
+  return w;
+}
+window.ensureSheet=ensureSheet;
 function openSheet(id,thenWa){
   var v=(typeof id==='object')?id:findInv(id);
   if(!v){ alert('الفاتورة مش موجودة'); return; }
   CUR=v;
+  var sw=ensureSheet();
   paint(v);
-  document.getElementById('sheetWrap').classList.add('on');
+  if(sw) sw.classList.add('on');
   document.body.classList.add('sheet-open');
   try{ setPage('@media print{@page{size:A4 portrait;margin:0}}'); }catch(e){}
   document.body.style.overflow='hidden';
-  document.getElementById('sheetWrap').scrollTop=0;
+  if(sw) sw.scrollTop=0;
   if(thenWa) setTimeout(function(){ sendWa(); }, 120);
 }
 function closeSheet(){
-  document.getElementById('sheetWrap').classList.remove('on');
+  var sw=document.getElementById('sheetWrap'); if(sw) sw.classList.remove('on');
   document.body.classList.remove('sheet-open');
   document.body.style.overflow='';
   try{ setPage(''); }catch(e){}
@@ -6283,7 +6313,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='48';
+  var BUILD='49';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
