@@ -6320,7 +6320,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='64';
+  var BUILD='65';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -11466,6 +11466,188 @@ function start(){
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
 else start();
 window.Maint={list:list,open:openForm,print:printContract,show:function(){ try{ window.go('mnt'); }catch(e){} }};
+})();
+
+</script>
+<script id="v65js">
+/* ===== v65: تنبيه الصيانة — الزيارة القادمة لكل عقد ===== */
+(function(){
+'use strict';
+var KEY='googl_maint_v1';
+function g(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function M(n){ return (Math.round((+n||0)*100)/100).toLocaleString('en-US'); }
+function SN(){ try{ var v=(window.SET&&SET.shop); if(v&&String(v).trim()) return v; }catch(e){} return 'جوجل'; }
+function SP(){ try{ var v=(window.SET&&SET.phone); if(v&&String(v).trim()) return v; }catch(e){} return '01118900863'; }
+function list(){ try{ var a=JSON.parse(localStorage.getItem(KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function save(a){ try{ localStorage.setItem(KEY, JSON.stringify(a)); }catch(e){} }
+function p2(n){ return (n<10?'0':'')+n; }
+function iso(d){ return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); }
+function today(){ return iso(new Date()); }
+function dmy(s){ var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||'')); return m?(m[3]+'/'+m[2]+'/'+m[1]):String(s||''); }
+function addMonths(startIso,m){
+  var a=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(startIso||''));
+  if(!a) return '';
+  var d=new Date(+a[1], +a[2]-1, +a[3]); d.setMonth(d.getMonth()+(+m||0));
+  return iso(d);
+}
+function addDays(startIso,n){
+  var a=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(startIso||''));
+  if(!a) return '';
+  var d=new Date(+a[1], +a[2]-1, +a[3]); d.setDate(d.getDate()+(+n||0));
+  return iso(d);
+}
+function interval(c){ var v=+c.visits||4; return Math.max(1, Math.round(12/v)); }
+function endOf(c){ return addMonths(c.start,c.months); }
+function nextVisit(c){
+  var base=c.lastVisit||c.start;
+  if(!base) return '';
+  var n=addMonths(base, interval(c));
+  var end=endOf(c);
+  if(end && n>end) return '';
+  return n;
+}
+function due(){
+  var t=today(), soon=addDays(t,7), out=[];
+  list().forEach(function(c){
+    var n=nextVisit(c);
+    if(!n) return;
+    if(n<=soon) out.push({c:c,next:n,late:n<t});
+  });
+  out.sort(function(a,b){ return String(a.next).localeCompare(String(b.next)); });
+  return out;
+}
+function toast(msg,ms){
+  try{
+    var t=g('mntToast');
+    if(!t){ t=document.createElement('div'); t.id='mntToast'; t.className='iv-toast'; document.body.appendChild(t); }
+    t.innerHTML=msg; t.className='iv-toast on';
+    clearTimeout(window.__mntT2);
+    window.__mntT2=setTimeout(function(){ t.className='iv-toast'; }, ms||3600);
+  }catch(e){}
+}
+
+function waRemind(c,next){
+  var num='';
+  try{ num=(typeof window.normPhone==='function')?window.normPhone(c.cphone||''):String(c.cphone||'').replace(/[^0-9]/g,''); }catch(e){ num=String(c.cphone||'').replace(/[^0-9]/g,''); }
+  if(!num){ toast('مفيش رقم موبايل للعميل ده — ضيفه في العقد الأول.'); return; }
+  var L=['أهلاً '+c.cust+'،',
+         'معاد صيانة الأجهزة عندك يوم '+dmy(next)+' حسب عقد الصيانة رقم '+c.no+'.',
+         'نأكده معاك؟ لو اليوم مش مناسب قولّي ونظبطه.',
+         SN()+' — '+SP()];
+  var url='https://wa.me/'+num+'?text='+encodeURIComponent(L.join('\n'));
+  var w=window.open(url,'_blank');
+  if(!w) toast('واتساب فتح في نفس الشاشة');
+}
+
+function markDone(id){
+  var a=list();
+  for(var i=0;i<a.length;i++){
+    if(String(a[i].id)===String(id)){
+      a[i].lastVisit=today();
+      a[i].visitsDone=(+a[i].visitsDone||0)+1;
+      break;
+    }
+  }
+  save(a);
+  toast('تمت الزيارة — اتسجلت في العقد');
+  render();
+}
+
+/* ---------- the card inside عقود الصيانة ---------- */
+function render(){
+  var host=g('mnt-due');
+  if(!host){
+    var sec=g('tab-mnt'); if(!sec) return;
+    var card=document.createElement('div');
+    card.className='card'; card.id='mnt-due';
+    sec.insertBefore(card, sec.firstChild);
+    host=card;
+  }
+  var d=due();
+  if(!d.length){ host.style.display='none'; host.innerHTML=''; renderHome(); return; }
+  host.style.display='';
+  var h='<h2>تنبيه الصيانة <em>'+d.length+'</em></h2><div>';
+  d.forEach(function(x){
+    h+='<div style="border:1px solid '+(x.late?'#F3C7B6':'#E2E8E1')+';border-radius:12px;padding:11px;margin-bottom:9px;background:'+(x.late?'#FFF7F3':'#fff')+'">'
+      +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start">'
+      +'<div><b style="font-size:13.5px">'+esc(x.c.cust||'')+'</b>'
+      +'<div class="muted" style="font-size:12px;margin-top:3px">'+(x.late?'زيارة متأخرة من ':'زيارة قادمة ')+dmy(x.next)+' · عقد '+esc(x.c.no||'')+'</div></div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+      +'<button class="mini" data-a="wa" data-id="'+esc(x.c.id)+'">تذكير واتساب</button>'
+      +'<button class="mini" data-a="ok" data-id="'+esc(x.c.id)+'">تمّت الزيارة</button>'
+      +'</div></div></div>';
+  });
+  h+='</div>';
+  host.innerHTML=h;
+  host.onclick=function(ev){
+    var b=ev.target && ev.target.closest ? ev.target.closest('button[data-a]') : null;
+    if(!b) return;
+    var id=b.getAttribute('data-id'), act=b.getAttribute('data-a');
+    var rec=list().filter(function(x){ return String(x.id)===String(id); })[0];
+    if(!rec) return;
+    if(act==='wa') waRemind(rec, nextVisit(rec));
+    else if(act==='ok') markDone(id);
+  };
+  renderHome();
+}
+
+/* ---------- the card on الرئيسية ---------- */
+function renderHome(){
+  var dash=g('tab-dash'); if(!dash) return;
+  var box=g('mntHome');
+  var d=due();
+  if(!box){
+    box=document.createElement('div');
+    box.id='mntHome';
+    box.className='card';
+    box.style.cssText='margin-bottom:20px;border-right:4px solid #C9A227;display:none';
+    dash.insertBefore(box, dash.firstChild);
+  }
+  if(!d.length){ box.style.display='none'; box.innerHTML=''; return; }
+  var h='<h2>تنبيه الصيانة <em>'+d.length+' صيانة</em></h2><div style="font-size:12.5px;line-height:1.9">';
+  d.slice(0,4).forEach(function(x){
+    h+='<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed #E6E9E4;padding:5px 0">'
+      +'<span>'+esc(x.c.cust||'')+'</span>'
+      +'<span style="color:'+(x.late?'#B4232A':'#0B6B45')+';font-weight:bold">'+(x.late?'متأخرة ':'')+dmy(x.next)+'</span></div>';
+  });
+  if(d.length>4) h+='<div class="muted" style="padding-top:4px">و'+(d.length-4)+' كمان…</div>';
+  h+='</div><div style="margin-top:10px"><button class="btn" id="mntHomeGo">افتح عقود الصيانة ›</button></div>';
+  box.innerHTML=h;
+  box.style.display='';
+  var b=g('mntHomeGo');
+  if(b) b.onclick=function(){ try{ window.go('mnt'); }catch(e){} };
+}
+
+var SCH=false;
+function schedule(){
+  if(SCH) return;
+  SCH=true;
+  setTimeout(function(){ SCH=false; try{ render(); }catch(e){} },80);
+}
+function start(){
+  var tries=0;
+  (function tick(){
+    tries++;
+    if(g('tab-mnt') && window.Maint){ render(); return; }
+    if(tries<40) setTimeout(tick,400);
+  })();
+  try{
+    var obs=new MutationObserver(function(){
+      if(g('tab-mnt')){ obs.disconnect(); schedule(); }
+    });
+    obs.observe(document.body,{childList:true,subtree:true});
+  }catch(e){}
+  try{
+    if(window.go && !window.go.__mnt2){
+      var orig=window.go;
+      var w=function(k){ var r=orig.apply(this,arguments); try{ setTimeout(render,60); }catch(e){} return r; };
+      w.__mnt2=1; window.go=w;
+    }
+  }catch(e){}
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
 })();
 
 </script>
