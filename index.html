@@ -6320,7 +6320,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='65';
+  var BUILD='66';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -11430,7 +11430,10 @@ function waContract(c){
   if(c.equip) L.push('الأجهزة: '+c.equip);
   L.push('لو محتاج تغيّر حاجة كلمني على '+SP()+'.');
   var num='';
-  try{ num=(typeof window.normPhone==='function')?window.normPhone(c.cphone||''):String(c.cphone||'').replace(/[^0-9]/g,''); }catch(e){ num=String(c.cphone||'').replace(/[^0-9]/g,''); }
+  var num=String(c.cphone||'').replace(/[^0-9]/g,'');
+  if(num.indexOf('00')===0) num=num.slice(2);
+  if(/^0/.test(num)) num='20'+num.slice(1);
+  else if(num.length===10 && num.charAt(0)==='1') num='20'+num;
   if(!num){ toast('مفيش رقم موبايل للعميل — اكتبه في العقد الأول.'); return; }
   var url='https://wa.me/'+num+'?text='+encodeURIComponent(L.join('\n'));
   var w=window.open(url,'_blank');
@@ -11529,7 +11532,10 @@ function toast(msg,ms){
 
 function waRemind(c,next){
   var num='';
-  try{ num=(typeof window.normPhone==='function')?window.normPhone(c.cphone||''):String(c.cphone||'').replace(/[^0-9]/g,''); }catch(e){ num=String(c.cphone||'').replace(/[^0-9]/g,''); }
+  var num=String(c.cphone||'').replace(/[^0-9]/g,'');
+  if(num.indexOf('00')===0) num=num.slice(2);
+  if(/^0/.test(num)) num='20'+num.slice(1);
+  else if(num.length===10 && num.charAt(0)==='1') num='20'+num;
   if(!num){ toast('مفيش رقم موبايل للعميل ده — ضيفه في العقد الأول.'); return; }
   var L=['أهلاً '+c.cust+'،',
          'معاد صيانة الأجهزة عندك يوم '+dmy(next)+' حسب عقد الصيانة رقم '+c.no+'.',
