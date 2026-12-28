@@ -6305,7 +6305,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='51';
+  var BUILD='52';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -10002,6 +10002,93 @@ else start();
 setTimeout(start,600);
 setTimeout(start,1800);
 setTimeout(start,3500);
+})();
+
+</script>
+<script id="v52js">
+/* ===== v52: the printed invoice reads clean =====
+   1) the gold ribbon stays, but it can no longer paint over the «الصنف» header
+   2) the customer note prints once (the highlighted box), not twice
+   3) the 58 mm receipt carries the same note, once                            */
+(function(){
+'use strict';
+function g(id){ return document.getElementById(id); }
+
+function css(){
+  if(g('v52css')) return;
+  var s=document.createElement('style'); s.id='v52css';
+  s.textContent=
+   '#sheetPaper .sh-tbl thead th{position:relative;z-index:2}'
+  +'#sheetPaper .sh-tbl thead th.c{z-index:1}'
+  +'#sheetPaper .sh-tbl thead th.c::before,#sheetPaper .sh-tbl thead th.c::after{z-index:0!important;right:0!important;width:100%!important}'
+  +'#sheetPaper .sh-tbl thead th.c::before{background:#DA8D3B!important;clip-path:polygon(58% 0,72% 0,100% 100%,86% 100%)!important}'
+  +'#sheetPaper .sh-tbl thead th.c::after{background:#F8B56C!important;clip-path:polygon(74% 0,82% 0,100% 100%,92% 100%)!important}'
+  +'#sheetPaper .sh-tbl .c{width:19mm}';
+  (document.body||document.head).appendChild(s);
+}
+
+/* the A4 sheet: one note only — the highlighted box wins */
+function dedupeNote(){
+  var paper=g('sheetPaper');
+  if(!paper) return;
+  var box=paper.querySelector('.v27note');
+  var plain=paper.querySelector('.sh-note');
+  if(!plain) return;
+  if(box){
+    if(plain.style.display!=='none') plain.style.display='none';
+  } else if(plain.style.display==='none'){
+    plain.style.display='';
+  }
+}
+
+/* the 58 mm receipt: show the customer's note instead of the generic line */
+function fix58Note(){
+  var r=g('r58');
+  if(!r) return;
+  var n=r.querySelector('.r58-note');
+  if(!n) return;
+  var v=null; try{ v=window.v25&&v25.cur?v25.cur():null; }catch(e){}
+  var note=v?String(v.note||'').trim():'';
+  if(note && n.textContent.trim()!==note) n.textContent=note;
+}
+
+var T=0;
+function tick(){
+  clearTimeout(T);
+  T=setTimeout(function(){
+    try{ dedupeNote(); }catch(e){}
+    try{ fix58Note(); }catch(e){}
+  },100);
+}
+
+function start(){
+  css();
+  tick();
+  if(!window.__v52obs){
+    window.__v52obs=1;
+    try{
+      new MutationObserver(tick).observe(document.body,{childList:true,subtree:true,characterData:true});
+    }catch(e){}
+  }
+  try{
+    if(window.v25 && typeof window.v25.open==='function' && !window.v25.open.__v52){
+      var o=window.v25.open;
+      var w=function(){
+        var r=o.apply(this,arguments);
+        try{ setTimeout(tick,0); setTimeout(tick,150); }catch(e){}
+        return r;
+      };
+      w.__v52=true;
+      window.v25.open=w;
+    }
+  }catch(e){}
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+else start();
+setTimeout(start,700);
+setTimeout(start,2000);
+setTimeout(start,3600);
+window.addEventListener('beforeprint',function(){ try{ dedupeNote(); fix58Note(); }catch(e){} });
 })();
 
 </script>
