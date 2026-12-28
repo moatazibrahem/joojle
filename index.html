@@ -4146,7 +4146,7 @@ var SEED=[
  ['كابل 20 (متر)','كابلات',20,'كابل','متر',13],
  ['أدابتر ووصلات','اكسسوارات',650,'أدابتر','طقم',450],
  ['شاشة 19 بوصة','اكسسوارات',0,'شاشة','قطعة',0],
- ['تركيب وتأسيس','خدمات',200,'تركيب','كاميرا',0],
+ ['تركيب وتشغيل','خدمات',200,'تركيب','كاميرا',0],
  ['معاينة الموقع','خدمات',200,'معاينة','مرة',0]
 ];
 function ls(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)); return (v===null||v===undefined)?d:v; }catch(e){ return d; } }
@@ -6305,7 +6305,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='56';
+  var BUILD='57';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -9635,7 +9635,7 @@ function paper(q){
     +'</div>';
   h+='<table class="sh-tbl"><thead><tr><th class="n">م</th><th>الصنف</th><th class="c">العدد</th><th class="p">سعر القطعة</th><th class="t">الإجمالي</th></tr></thead><tbody>'+rows+'</tbody></table>';
   h+='<div class="sh-tot"><table><tr class="grand"><td>الإجمالي</td><td>'+M(tot)+' ج</td></tr></table></div>';
-  h+='<div class="sh-note">بيان أسعار مش فاتورة. الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة التركيب والسلك.</div>';
+  h+='<div class="sh-note">بيان أسعار مش فاتورة. الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة السلك.</div>';
   h+='<div class="sh-gap"></div>';
   h+='<div class="sh-sign"><div><span>توقيع العميل</span></div><div><span>توقيع البائع</span></div><div class="sh-stamp">'+E(SN())+'<br>ختم المحل</div></div>';
   h+='<div class="sh-foot"><span><b>'+E(SN())+'</b> · '+E(SP())+'</span><span>شكراً لتعاملكم معنا</span></div>';
@@ -9686,7 +9686,7 @@ function waText(q){
   L.push('----------------------------');
   L.push('الإجمالي: '+M(Math.round(t*100)/100)+' ج');
   L.push('');
-  L.push('الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة التركيب والسلك.');
+  L.push('الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة السلك.');
   L.push('لو محتاج تغيّر حاجة كلمني على '+SP()+'.');
   return L.join('\n');
 }
@@ -10251,7 +10251,7 @@ function quoteText(q){
   L.push('----------------------------');
   L.push('الإجمالي: '+M(R2(t))+' ج');
   L.push('');
-  L.push('الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة التركيب والسلك.');
+  L.push('الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة السلك.');
   if(SP()) L.push('لو محتاج تغيّر حاجة كلمني على '+SP()+'.');
   return L.join('\n');
 }
@@ -10304,7 +10304,7 @@ function qThermalHtml(q){
   h+='<div class="r58-hr"></div>';
   h+='<div class="r58-tot"><span>الإجمالي</span><span>'+M(R2(tot))+' ج</span></div>';
   h+='<div class="r58-hr"></div>';
-  h+='<div class="r58-note">بيان أسعار مش فاتورة — الأسعار سارية ٧ أيام.</div>';
+  h+='<div class="r58-note">بيان أسعار مش فاتورة — الأسعار سارية ٧ أيام، وغير شاملة السلك.</div>';
   h+='<div class="r58-thx">شكراً لتعاملكم معنا</div>';
   h+='<div class="r58-end">'+E(SN())+(SP()?' · '+E(SP()):'')+'</div>';
   h+='</div>';
@@ -10447,7 +10447,7 @@ function say(msg,ms){
 }
 
 /* ---------- the quote picture, drawn the way the invoice picture is drawn ---------- */
-var NOTE='الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة التركيب والسلك.';
+var NOTE='الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة السلك.';
 function drawQuote(q){
   var S=2, W=600;
   var CHAR='#313131', CREAM='#FEFBEC', GREY='#E8E8E8', AMB='#B47736', AMB2='#DA8D3B', AMB3='#F8B56C',
@@ -10807,6 +10807,145 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 else start();
 setTimeout(start,900);
 setTimeout(start,2500);
+})();
+
+</script>
+<script id="v57js">
+/* ===== v57: تسمية «تركيب وتشغيل»، سطر البيان، ورقم الموبايل 11 رقم ===== */
+(function(){
+'use strict';
+function g(id){ return document.getElementById(id); }
+function digits(s){ return String(s==null?'':s).replace(/[^0-9]/g,''); }
+var MAX=11;
+
+var T=null, TT=0;
+function say(msg,ms){
+  try{
+    if(!T){ T=document.createElement('div'); T.className='iv-toast'; document.body.appendChild(T); }
+    T.innerHTML=msg; T.className='iv-toast on';
+    clearTimeout(TT); TT=setTimeout(function(){ T.className='iv-toast'; }, ms||3400);
+  }catch(e){}
+}
+
+/* ---- the hint under the field ---- */
+function hintEl(inp){
+  var id=inp.id||'v57tel';
+  var h=g(id+'-v57hint');
+  if(h) return h;
+  h=document.createElement('div');
+  h.id=id+'-v57hint';
+  h.style.cssText='display:none;font-size:11.5px;font-weight:bold;color:#B4232A;margin-top:4px;line-height:1.6';
+  if(inp.parentNode) inp.parentNode.insertBefore(h, inp.nextSibling);
+  return h;
+}
+function showHint(inp,msg){
+  try{
+    var h=hintEl(inp);
+    h.textContent=msg;
+    h.style.display='block';
+    inp.style.borderColor='#B4232A';
+    inp.style.boxShadow='0 0 0 2px rgba(180,35,42,.12)';
+  }catch(e){}
+}
+function clearHint(inp){
+  try{
+    var h=g((inp.id||'v57tel')+'-v57hint');
+    if(h){ h.style.display='none'; h.textContent=''; }
+    inp.style.borderColor='';
+    inp.style.boxShadow='';
+  }catch(e){}
+}
+
+/* ---- the stored number: only a full 11-digit number is kept ---- */
+function dropStored(inp){
+  try{
+    if(!inp || inp.id!=='iv-phone') return;
+    var keep=inp.value;
+    inp.value='';
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+    inp.dispatchEvent(new Event('change',{bubbles:true}));
+    inp.value=keep;
+  }catch(e){}
+}
+
+function bind(inp){
+  if(!inp || inp.__v57) return;
+  inp.__v57=1;
+  inp.setAttribute('maxlength',String(MAX));
+  inp.setAttribute('inputmode','numeric');
+  inp.addEventListener('input',function(){
+    var d=digits(inp.value);
+    if(d.length>MAX) d=d.slice(0,MAX);
+    if(inp.value!==d) inp.value=d;
+    if(d.length===0){ clearHint(inp); }
+    else if(d.length<MAX){ showHint(inp,'لازم 11 رقم — فاضل '+(MAX-d.length)); }
+    else { clearHint(inp); }
+  });
+  inp.addEventListener('blur',function(){
+    var d=digits(inp.value);
+    if(d.length>0 && d.length<MAX){
+      dropStored(inp);
+      showHint(inp,'رقم العميل لازم 11 رقم بالظبط (كتبت '+d.length+')');
+      say('رقم العميل لازم 11 رقم — الرقم مش هيتحفظ غير لما يبقى 11.',4200);
+    } else if(d.length===MAX){ clearHint(inp); }
+  });
+}
+
+/* any phone field that shows up, now or later */
+function scan(){
+  try{
+    var all=document.querySelectorAll('input[type="tel"], input[inputmode="tel"], #wr-f-phone');
+    for(var i=0;i<all.length;i++) bind(all[i]);
+  }catch(e){}
+}
+
+/* a save button never carries a short number into the record */
+function guardSave(ev){
+  try{
+    var t=ev.target;
+    var box=t && t.closest ? t.closest('#pkSheet,#sheetWrap,#ivWrap,#r58Wrap') : null;
+    if(!box) return;
+    var inp=box.querySelector('input[type="tel"]');
+    if(!inp) return;
+    var d=digits(inp.value);
+    if(d.length>0 && d.length<MAX){
+      inp.value='';
+      try{ inp.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){}
+      say('رقم العميل لازم 11 رقم — اتحفظ من غير الرقم، وتقدر تضيفه بعدين.',4600);
+    }
+  }catch(e){}
+}
+
+/* ---- his item name ---- */
+function renameItem(){
+  try{
+    var changed=0;
+    (window.items||[]).forEach(function(it){
+      if(it && String(it.name||'').trim()==='تركيب وتأسيس'){ it.name='تركيب وتشغيل'; changed++; }
+    });
+    if(changed){
+      try{ if(typeof window.saveItems==='function') window.saveItems(); }catch(e){}
+      try{ if(typeof window.render==='function') window.render(); }catch(e){}
+      try{ if(typeof window.renderItems==='function') window.renderItems(); }catch(e){}
+    }
+    return changed;
+  }catch(e){ return 0; }
+}
+
+function start(){
+  scan();
+  try{
+    new MutationObserver(function(){ scan(); }).observe(document.body,{childList:true,subtree:true});
+  }catch(e){}
+  document.addEventListener('click',guardSave,true);
+  setTimeout(renameItem,600);
+  setTimeout(renameItem,1600);
+  setTimeout(renameItem,3000);
+  try{ window.addEventListener('load',function(){ setTimeout(renameItem,200); }); }catch(e){}
+  setTimeout(scan,1500);
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+window.v57={digits:digits,renameItem:renameItem,scan:scan};
 })();
 
 </script>
