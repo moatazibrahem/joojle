@@ -252,8 +252,8 @@ echo "asset sha256=$SHA"
 echo "asset bytes=$SIZE"
 
 echo "== 5) الريلز =="
-gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
-gh release create "$TAG" "$ZIPNAME" \
+gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag >/dev/null 2>&1 || true
+gh release create "$TAG" "$ZIPNAME" --repo "$GITHUB_REPOSITORY" \
   --title "برنامج جوجل — نسخة ويندوز (exe)" \
   --notes "نسخة سطح المكتب من برنامج المحل لويندوز 7 و 8 و 10 و 11.
 
