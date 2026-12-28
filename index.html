@@ -6305,7 +6305,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='53';
+  var BUILD='54';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -10092,6 +10092,327 @@ setTimeout(start,700);
 setTimeout(start,2000);
 setTimeout(start,3600);
 window.addEventListener('beforeprint',function(){ try{ dedupeNote(); fix58Note(); }catch(e){} });
+})();
+
+</script>
+<script id="v54js">
+/* ===== v54: واتساب يشتغل فعلاً، وبيان الأسعار ينطبع 58 و80 ===== */
+(function(){
+'use strict';
+function g(id){ return document.getElementById(id); }
+function E(t){ try{ return (typeof esc==='function')?esc(t):String(t==null?'':t); }catch(e){ return String(t==null?'':t); } }
+function M(n){ try{ return (typeof money==='function')?money(n):String(n); }catch(e){ return String(n); } }
+function Q(t){ try{ return (typeof qfmt==='function')?qfmt(t):String(t); }catch(e){ return String(t); } }
+function R2(n){ return Math.round((+n||0)*100)/100; }
+function SN(){ try{ if(window.SET && SET.shop) return SET.shop; }catch(e){} return 'جوجل'; }
+function SP(){ try{ if(window.SET && SET.phone) return SET.phone; }catch(e){} return ''; }
+function NP(p){ try{ return (typeof normPhone==='function')?normPhone(p):String(p||''); }catch(e){ return String(p||''); } }
+
+/* ---------- toast ---------- */
+var T=null, TT=0;
+function say(msg,ms){
+  try{
+    if(!T){ T=document.createElement('div'); T.className='iv-toast'; document.body.appendChild(T); }
+    T.innerHTML=msg; T.className='iv-toast on';
+    clearTimeout(TT); TT=setTimeout(function(){ T.className='iv-toast'; }, ms||3200);
+  }catch(e){}
+}
+
+/* ---------- a real, tappable WhatsApp link on screen ---------- */
+function waBox(url,msg){
+  var old=g('wa54'); if(old && old.parentNode) old.parentNode.removeChild(old);
+  var b=document.createElement('div'); b.id='wa54';
+  b.style.cssText='position:fixed;left:10px;right:10px;bottom:10px;z-index:9900;background:#0B3D2E;color:#fff;'
+   +'border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.7;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+  b.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">'
+   +'<b style="font-size:13px">'+(msg||'لو واتساب مفتحش لوحده، اضغط هنا')+'</b>'
+   +'<button id="wa54x" style="background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:7px;padding:6px 10px;font-size:12px;font-family:inherit">إغلاق</button></div>'
+   +'<a id="wa54a" href="'+String(url).replace(/"/g,'&quot;')+'" target="_blank" rel="noopener" '
+   +'style="display:block;background:#25D366;color:#06281A;text-align:center;border-radius:9px;padding:11px;font-weight:bold;font-size:14px;text-decoration:none">افتح واتساب</a>';
+  document.body.appendChild(b);
+  g('wa54x').onclick=function(){ if(b.parentNode) b.parentNode.removeChild(b); };
+  setTimeout(function(){ if(b.parentNode && !b.__keep) b.parentNode.removeChild(b); },25000);
+  return b;
+}
+function openWa(url,msg){
+  var ok=false;
+  try{
+    var a=document.createElement('a');
+    a.href=url; a.target='_blank'; a.rel='noopener';
+    a.style.cssText='position:fixed;left:-9999px';
+    document.body.appendChild(a); a.click(); ok=true;
+    setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); },2000);
+  }catch(e){ ok=false; }
+  if(!ok){ try{ location.href=url; }catch(e){} }
+  return waBox(url,msg);
+}
+
+/* ---------- invoice: share the picture, and always end somewhere ---------- */
+function invoiceByNo(no){
+  var out=null;
+  try{ (window.invoices||[]).forEach(function(x){ if(String(x.no||'').trim()===String(no||'').trim()) out=x; }); }catch(e){}
+  return out;
+}
+function captionFor(v){
+  var L=[];
+  L.push('فاتورة '+(v.no||'')+' من '+SN());
+  if(v.cust) L.push('العميل: '+v.cust);
+  L.push('الإجمالي: '+M(+v.total||0)+' ج');
+  var rest=R2((+v.total||0)-(+v.paid||0));
+  if(rest>0) L.push('الفاضل: '+M(rest)+' ج');
+  if(SP()) L.push(SP());
+  return L.join('\n');
+}
+function download(blob,name){
+  try{
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a'); a.href=url; a.download=name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); },4000);
+  }catch(e){}
+}
+function askNumber(v){
+  var a=null;
+  try{ a=prompt('موبايل العميل كام؟','01'); }catch(e){ a=null; }
+  if(!a) return '';
+  var n=NP(a);
+  if(v && n){ v.cphone=a; try{ if(typeof window.saveInvoices==='function') window.saveInvoices(); }catch(e){} }
+  return n;
+}
+async function shareInvoice(){
+  var img=g('iv-img');
+  var no=(g('iv-no')||{}).textContent||'';
+  var v=invoiceByNo(no);
+  if(!img || !img.src){ say('لحظة، بجهّز الصورة…'); return; }
+  var blob=null;
+  try{ var r=await fetch(img.src); blob=await r.blob(); }catch(e){ blob=null; }
+  if(!blob){ say('الصورة مش جاهزة — استنى ثانية وجرب تاني'); return; }
+  var name='فاتورة-'+(String(no).replace(/[^0-9A-Za-z\u0600-\u06FF-]+/g,'-')||'invoice')+'.png';
+  var txt=v?captionFor(v):'فاتورة من '+SN();
+  var num=v?NP(v.cphone||''):'';
+  if(v && !num) num=askNumber(v);
+
+  if(navigator.canShare){
+    try{
+      var file=new File([blob],name,{type:'image/png'});
+      if(navigator.canShare({files:[file]})){
+        say('بيفتح شريط المشاركة — اختار واتساب وبعدين العميل، والصورة متحددة.');
+        await navigator.share({files:[file],text:txt,title:name});
+        say('تمام — اختار العميل من واتساب ودوس إرسال.');
+        return;                       /* the share sheet took it */
+      }
+    }catch(e){
+      if(e && e.name==='AbortError'){ say('اتلغت — مفيش حاجة اتبعتت.',2600); return; }
+      /* refused for another reason — fall through to something that works */
+    }
+  }
+  /* fallback: save the picture, open the chat, and leave a link on screen */
+  download(blob,name);
+  if(!num){ say('الصورة اتحفظت في التنزيلات. مفيش رقم للعميل — ابعتها من المعرض.',6000); return; }
+  openWa('https://wa.me/'+num+'?text='+encodeURIComponent(txt),
+         'الصورة اتحفظت في التنزيلات — افتح واتساب وارفعها من المعرض');
+}
+
+function bindEditor(){
+  var s=g('iv-share');
+  if(!s || s.__v54) return;
+  s.__v54=1;
+  s.onclick=function(){ shareInvoice(); };
+  var c=g('iv-chat');
+  if(c && !c.__v54){
+    c.__v54=1;
+    c.onclick=function(){
+      var no=(g('iv-no')||{}).textContent||'';
+      var v=invoiceByNo(no);
+      var num=v?NP(v.cphone||''):'';
+      if(!num){ say('مفيش رقم موبايل للعميل — اكتب الرقم الأول.',5000); return; }
+      openWa('https://wa.me/'+num+'?text='+encodeURIComponent(v?captionFor(v):''),'لو واتساب مفتحش، اضغط هنا');
+    };
+  }
+}
+function watchEditor(){
+  try{
+    new MutationObserver(function(){ try{ if(g('ivWrap')) bindEditor(); }catch(e){} })
+      .observe(document.body,{childList:true,subtree:true});
+  }catch(e){}
+}
+
+/* ---------- quote: text on WhatsApp, and 58 / 80 mm ---------- */
+function quoteText(q){
+  var L=['أهلاً '+(q.cust||'')+'،','بيان أسعار من '+SN()+' بخصوص نظام الكاميرات.'];
+  if(q.inst) L.push('معاد التركيب: '+q.inst);
+  L.push('----------------------------');
+  var t=0;
+  (q.lines||[]).forEach(function(l){
+    var v=(+l.qty||0)*(+l.price||0); t+=v;
+    L.push('• '+l.name+' — '+Q(+l.qty||0)+' × '+M(+l.price||0)+' = '+M(R2(v))+' ج');
+  });
+  L.push('----------------------------');
+  L.push('الإجمالي: '+M(R2(t))+' ج');
+  L.push('');
+  L.push('الأسعار سارية ٧ أيام من تاريخ البيان، وغير شاملة التركيب والسلك.');
+  if(SP()) L.push('لو محتاج تغيّر حاجة كلمني على '+SP()+'.');
+  return L.join('\n');
+}
+async function shareQuote(q){
+  var txt=quoteText(q);
+  if(navigator.share){
+    try{
+      say('بيفتح شريط المشاركة — اختار واتساب وبعدين العميل.');
+      await navigator.share({text:txt,title:'بيان أسعار '+(q.no||'')});
+      say('تمام — اختار العميل ودوس إرسال.');
+      return;
+    }catch(e){
+      if(e && e.name==='AbortError'){ say('اتلغت — مفيش حاجة اتبعتت.',2600); return; }
+    }
+  }
+  var num=NP(q.cphone||'');
+  if(!num){
+    var a=null;
+    try{ a=prompt('موبايل '+q.cust+' كام؟','01'); }catch(e){ a=null; }
+    if(!a){ say('مفيش رقم للعميل — البيان ماتبعتش.',5000); return; }
+    q.cphone=a;
+    try{
+      var arr=JSON.parse(localStorage.getItem('googl_quotes_v1')||'[]');
+      for(var i=0;i<arr.length;i++){ if(String(arr[i].id)===String(q.id)) arr[i].cphone=a; }
+      localStorage.setItem('googl_quotes_v1',JSON.stringify(arr));
+    }catch(e){}
+    num=NP(a);
+  }
+  if(!num){ say('مفيش رقم للعميل — البيان ماتبعتش.',5000); return; }
+  openWa('https://wa.me/'+num+'?text='+encodeURIComponent(txt),'لو واتساب مفتحش، اضغط هنا');
+}
+
+/* thermal quote slip, 58 or 80 mm */
+function qThermalHtml(q){
+  var h='<div class="r58-in">';
+  h+='<div class="r58-shop">'+E(SN())+'</div>';
+  h+='<div class="r58-tag">أنظمة كاميرات المراقبة</div>';
+  if(SP()) h+='<div class="r58-phone">'+E(SP())+'</div>';
+  h+='<div class="r58-hr"></div>';
+  h+='<div class="r58-kv"><span>بيان أسعار</span><b>'+E(q.no||'')+'</b></div>';
+  h+='<div class="r58-kv"><span>التاريخ</span><b><bdi>'+E(q.date||'')+'</bdi></b></div>';
+  if(q.cust) h+='<div class="r58-kv"><span>العميل</span><b>'+E(q.cust)+'</b></div>';
+  h+='<div class="r58-hr"></div>';
+  var tot=0;
+  (q.lines||[]).forEach(function(l){
+    var t=R2((+l.qty||0)*(+l.price||0)); tot+=t;
+    h+='<div class="r58-it">'+E(l.name)+'</div>';
+    h+='<div class="r58-iq"><span>'+Q(+l.qty||0)+' × '+M(+l.price||0)+'</span><span>'+M(t)+' ج</span></div>';
+  });
+  h+='<div class="r58-hr"></div>';
+  h+='<div class="r58-tot"><span>الإجمالي</span><span>'+M(R2(tot))+' ج</span></div>';
+  h+='<div class="r58-hr"></div>';
+  h+='<div class="r58-note">بيان أسعار مش فاتورة — الأسعار سارية ٧ أيام.</div>';
+  h+='<div class="r58-thx">شكراً لتعاملكم معنا</div>';
+  h+='<div class="r58-end">'+E(SN())+(SP()?' · '+E(SP()):'')+'</div>';
+  h+='</div>';
+  return h;
+}
+function qPageRule(txt){
+  var el=g('v54page');
+  if(!el){ el=document.createElement('style'); el.id='v54page'; document.body.appendChild(el); }
+  el.textContent=txt||'';
+}
+function openQuoteThermal(q,mm){
+  mm=(+mm===80)?80:58;
+  var w=g('qth');
+  if(!w){ w=document.createElement('div'); w.id='qth'; document.body.appendChild(w); }
+  w.className='on '+(mm===80?'w80':'w58');
+  w.innerHTML='<div class="qth-bar"><button id="qth-print">طباعة '+mm+' مم</button><button id="qth-x">إغلاق</button></div>'
+   +'<div class="qth-paper">'+qThermalHtml(q)+'</div>';
+  g('qth-print').onclick=function(){
+    document.body.classList.add('qth-open');
+    qPageRule('@media print{@page{size:'+mm+'mm auto;margin:0}}');
+    var done=function(){ document.body.classList.remove('qth-open'); qPageRule(''); window.removeEventListener('afterprint',done); };
+    window.addEventListener('afterprint',done);
+    setTimeout(function(){ try{ window.print(); }catch(e){} },80);
+  };
+  g('qth-x').onclick=function(){ w.classList.remove('on'); };
+  w.scrollTop=0;
+}
+function qCss(){
+  if(g('v54css')) return;
+  var s=document.createElement('style'); s.id='v54css';
+  s.textContent=
+   '#qth{display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:9870;background:#0A1611;overflow:auto;padding:0 8px 30px}'
+  +'#qth.on{display:block}'
+  +'.qth-bar{position:sticky;top:0;z-index:2;background:#0B3D2E;margin:0 -8px 10px;padding:10px 8px;display:flex;gap:8px;justify-content:center}'
+  +'.qth-bar button{border:0;border-radius:9px;padding:11px 16px;font-size:13.5px;font-weight:bold;font-family:inherit}'
+  +'#qth-print{background:#C9A227;color:#241C00}'
+  +'#qth-x{background:rgba(255,255,255,.9);color:#0B3D2E}'
+  +'.qth-paper{margin:0 auto;background:#fff;color:#000;box-sizing:border-box}'
+  +'#qth.w58 .qth-paper{width:58mm;padding:3mm 5mm 6mm}'
+  +'#qth.w58 .qth-paper .r58-in{width:48mm}'
+  +'#qth.w80 .qth-paper{width:80mm;padding:3mm 6mm 6mm}'
+  +'#qth.w80 .qth-paper .r58-in{width:68mm}'
+  +'@media print{'
+  +'body.qth-open #qth{display:block!important;position:static;background:#fff;padding:0;overflow:visible}'
+  +'body.qth-open .qth-bar{display:none!important}'
+  +'body.qth-open .qth-paper{box-shadow:none;margin:0}'
+  +'body.qth-open.w58 .qth-paper{width:58mm}'
+  +'body.qth-open.w80 .qth-paper{width:80mm}'
+  +'body.qth-open .wrap,body.qth-open #nav,body.qth-open .top,body.qth-open #qWrap,body.qth-open #sheetWrap{display:none!important}'
+  +'}'
+  /* the quote paper never carries the invoice's gold ribbon */
+  +'#qPaper .sh-tbl thead th.c::before,#qPaper .sh-tbl thead th.c::after{content:none!important;display:none!important}'
+  ;
+  document.body.appendChild(s);
+}
+
+function bindQuote(){
+  var bar=g('qBar');
+  if(!bar || bar.__v54) return;
+  bar.__v54=1;
+  var qid=null;
+  try{ qid=(window.__q54&&window.__q54.id)||null; }catch(e){}
+  var q=qid&&window.getQuote?window.getQuote(qid):null;
+  if(!q) return;
+  var wa=g('q-wa');
+  if(wa) wa.onclick=function(){ shareQuote(q); };
+  if(!g('q-58')){
+    var b=document.createElement('button'); b.id='q-58'; b.textContent='طباعة 58 مم';
+    b.style.cssText='background:rgba(255,255,255,.16);color:#fff';
+    b.onclick=function(){ openQuoteThermal(q,58); };
+    var pr=g('q-pr');
+    if(pr && pr.parentNode) pr.parentNode.insertBefore(b,pr.nextSibling); else bar.appendChild(b);
+  }
+  if(!g('q-80')){
+    var c=document.createElement('button'); c.id='q-80'; c.textContent='طباعة 80 مم';
+    c.style.cssText='background:rgba(255,255,255,.16);color:#fff';
+    c.onclick=function(){ openQuoteThermal(q,80); };
+    var b58=g('q-58');
+    if(b58 && b58.parentNode) b58.parentNode.insertBefore(c,b58.nextSibling); else bar.appendChild(c);
+  }
+}
+function wrapQuote(){
+  if(!window.openQuote || window.openQuote.__v54) return;
+  var o=window.openQuote;
+  var w=function(id){
+    var r=o.apply(this,arguments);
+    try{
+      var q=(id && typeof id==='object')?id:(window.getQuote?window.getQuote(id):null);
+      window.__q54=q||null;
+      setTimeout(bindQuote,0);
+      setTimeout(bindQuote,120);
+    }catch(e){}
+    return r;
+  };
+  w.__v54=true;
+  window.openQuote=w;
+}
+
+function start(){
+  qCss();
+  wrapQuote();
+  watchEditor();
+  bindEditor();
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+else start();
+setTimeout(start,700);
+setTimeout(start,2000);
+setTimeout(start,3600);
 })();
 
 </script>
