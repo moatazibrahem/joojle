@@ -6320,7 +6320,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='69';
+  var BUILD='70';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -12274,6 +12274,198 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
 
   if(!hook()){ var iv=setInterval(hook,400); setTimeout(function(){ clearInterval(iv); },12000); }
   window.v68={open:open,draw:drawContract,cap:caption};
+})();
+
+</script>
+<script id="v70js">
+/* ===== v70: منع البيع بأقل من سعر التكلفة ===== */
+(function(){
+  if(window.__v70) return; window.__v70=1;
+
+  function gid(i){ return document.getElementById(i); }
+  function s(v){ return v==null?'':String(v); }
+  function esc(v){ return s(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function N(v){ try{ if(typeof num==='function') return num(v); }catch(e){}
+    var t=Math.round((+v||0)*100)/100; try{ return t.toLocaleString('en-US'); }catch(e){ return String(t); } }
+  function item(name){
+    try{ if(typeof findItem==='function') return findItem(name); }catch(e){}
+    return null;
+  }
+  function cost(name){
+    var st=item(name);
+    var b=st?(+st.buy||0):0;
+    return b>0?b:0;
+  }
+  function round2(v){ return Math.round((+v||0)*100)/100; }
+
+  /* ---------- the sheet ---------- */
+  function css(){
+    if(gid('v70css')) return;
+    var st=document.createElement('style'); st.id='v70css';
+    st.textContent=
+      '#v70w{position:fixed;inset:0;z-index:1600;display:none;background:rgba(12,24,18,.55);align-items:center;justify-content:center;padding:16px;direction:rtl}'+
+      '#v70w.on{display:flex}'+
+      '#v70c{background:#fff;border-radius:16px;max-width:460px;width:100%;padding:16px;font-family:inherit;box-shadow:0 18px 40px rgba(0,0,0,.28)}'+
+      '#v70c h3{margin:0 0 6px;font-size:16px;color:#8a2b12}'+
+      '#v70c .sub{font-size:12.5px;color:#6b7a70;margin-bottom:10px;line-height:1.7}'+
+      '#v70list{display:flex;flex-direction:column;gap:7px;margin-bottom:10px}'+
+      '#v70list .row{border:1px solid #F0D8CE;background:#FFF7F3;border-radius:11px;padding:9px 10px;font-size:12.8px;color:#3b2a22;line-height:1.7}'+
+      '#v70list .row b{color:#8a2b12}'+
+      '#v70tot{font-size:13px;font-weight:700;color:#8a2b12;margin-bottom:12px}'+
+      '#v70c .acts{display:flex;gap:8px;flex-wrap:wrap}'+
+      '#v70c .acts button{flex:1 1 46%;border-radius:11px;padding:12px 8px;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;border:1.5px solid #0B3D2E;background:#fff;color:#0B3D2E}'+
+      '#v70c .acts button.main{background:#0B3D2E;color:#fff}'+
+      '#v70c .acts button.warn{border-color:#D9C7BE;color:#8a5a45;flex:1 1 100%;font-weight:600;font-size:12.5px}'+
+      '#v70hint{display:none;margin-top:6px;font-size:12px;color:#8a2b12;font-weight:700}'+
+      '#v70hint.on{display:block}';
+    document.head.appendChild(st);
+  }
+
+  var pending=null;
+
+  function show(bad, totLoss, onOk){
+    css();
+    var w=gid('v70w');
+    if(!w){
+      w=document.createElement('div'); w.id='v70w';
+      w.innerHTML='<div id="v70c">'
+        +'<h3>السعر أقل من سعر التكلفة</h3>'
+        +'<div class="sub">البيع بالسعر ده بيطلع خسارة. راجع السعر، أو وافق لو ده مقصود.</div>'
+        +'<div id="v70list"></div>'
+        +'<div id="v70tot"></div>'
+        +'<div class="acts"><button id="v70back" class="main">رجوع أعدّل السعر</button>'
+        +'<button id="v70ok" class="warn">أوافق على البيع بالخسارة</button></div>'
+        +'</div>';
+      document.body.appendChild(w);
+      w.addEventListener('click',function(ev){ if(ev.target===w) close(); });
+    }
+    var h='';
+    for(var i=0;i<bad.length;i++){
+      h+='<div class="row"><b>'+esc(bad[i].name)+'</b> — السعر '+N(bad[i].price)+' ج، التكلفة '+N(bad[i].cost)+' ج'
+        +'<br>خسارة '+N(bad[i].loss)+' ج '+(bad[i].qty>1?('× '+N(bad[i].qty)+' = '+N(bad[i].loss*bad[i].qty)+' ج'):'للوحدة')+'</div>';
+    }
+    gid('v70list').innerHTML=h;
+    gid('v70tot').textContent='إجمالي الخسارة: '+N(totLoss)+' ج';
+    gid('v70back').onclick=function(){ close(); focusPrice(); };
+    gid('v70ok').onclick=function(){ close(); try{ onOk(); }catch(e){} };
+    w.classList.add('on');
+  }
+  function close(){ var w=gid('v70w'); if(w) w.classList.remove('on'); pending=null; }
+  function focusPrice(){
+    var el=gid('s_price');
+    if(el && el.offsetParent!==null){ try{ el.focus(); el.select(); }catch(e){} }
+  }
+
+  /* ---------- the quick sale ---------- */
+  function badQuick(){
+    var nameEl=gid('s_item'), qEl=gid('s_qty'), pEl=gid('s_price');
+    if(!nameEl||!pEl) return [];
+    var name=s(nameEl.value).trim();
+    if(!name) return [];
+    var c=cost(name);
+    if(!c) return [];
+    var price=+pEl.value||0, qty=+qEl.value||1;
+    if(price>=c) return [];
+    return [{name:name, price:price, cost:c, qty:qty, loss:round2(c-price)}];
+  }
+
+  /* ---------- the invoice ---------- */
+  function badBill(){
+    var lines=[];
+    try{ lines=window.fLines||[]; }catch(e){ lines=[]; }
+    var out=[];
+    for(var i=0;i<lines.length;i++){
+      var l=lines[i]; if(!l) continue;
+      var nm=s(l.name).trim(); if(!nm) continue;
+      var c=cost(nm); if(!c) continue;
+      var pr=+l.price||0;
+      if(pr>=c) continue;
+      out.push({name:nm, price:pr, cost:c, qty:(+l.qty||1), loss:round2(c-pr)});
+    }
+    return out;
+  }
+  function totalLoss(bad){
+    var t=0;
+    for(var i=0;i<bad.length;i++) t+=bad[i].loss*(+bad[i].qty||1);
+    return round2(t);
+  }
+
+  /* ---------- wrap the two save paths ---------- */
+  /* بنمسك الأصل مرة واحدة. الموافقة بتنادي الأصل نفسه مباشرة،
+     فمهما حصل الالتفاف أكتر من مرة مفيش تكرار للسؤال. */
+  var ORIG={ bill:null, quick:null, quickPrint:null };
+  var allow={ bill:0, quick:0 };
+
+  function makeBillGuard(orig){
+    return function(){
+      if(allow.bill){ allow.bill--; return orig.call(window); }
+      var bad=badBill();
+      if(bad.length){
+        show(bad, totalLoss(bad), function(){ allow.bill=1; orig.call(window); });
+        return;
+      }
+      return orig.call(window);
+    };
+  }
+  function makeQuickGuard(orig,print){
+    return function(){
+      if(allow.quick){ allow.quick--; return orig.call(window, print); }
+      var bad=badQuick();
+      if(bad.length){
+        show(bad, totalLoss(bad), function(){ allow.quick=1; orig.call(window, print); });
+        return;
+      }
+      return orig.call(window, print);
+    };
+  }
+
+  function wrapBill(){
+    if(ORIG.bill) return true;
+    if(typeof window.saveBill!=='function') return false;
+    ORIG.bill=window.saveBill;
+    window.saveBill=makeBillGuard(ORIG.bill);
+    return true;
+  }
+  function wrapQuick(){
+    if(!ORIG.quick && typeof window.saveSale==='function'){
+      ORIG.quick=window.saveSale;
+      window.saveSale=makeQuickGuard(ORIG.quick,false);
+    }
+    if(!ORIG.quickPrint && typeof window.saveSalePrint==='function'){
+      ORIG.quickPrint=window.saveSalePrint;
+      window.saveSalePrint=makeQuickGuard(ORIG.quickPrint,true);
+    }
+    return !!(ORIG.quick && ORIG.quickPrint);
+  }
+
+  /* ---------- a quiet hint under the price on the quick sale ---------- */
+  function hint(){
+    var pEl=gid('s_price'); if(!pEl) return;
+    var box=gid('v70hint');
+    if(!box){
+      box=document.createElement('div'); box.id='v70hint';
+      var host=pEl.parentNode;
+      if(host) host.appendChild(box);
+    }
+    function upd(){
+      var bad=badQuick();
+      if(bad.length){
+        box.textContent='السعر أقل من التكلفة ('+N(bad[0].cost)+' ج) — خسارة '+N(bad[0].loss)+' ج للقطعة';
+        box.className='on';
+      } else { box.className=''; box.textContent=''; }
+    }
+    ['s_item','s_qty','s_price'].forEach(function(id){
+      var el=gid(id);
+      if(el && !el.__v70h){ el.__v70h=1; el.addEventListener('input',upd); el.addEventListener('change',upd); }
+    });
+    upd();
+  }
+
+  function tick(){ wrapQuick(); wrapBill(); hint(); }
+
+  tick();
+  var n=0, iv=setInterval(function(){ n++; tick(); if(n>40) clearInterval(iv); }, 400);
+  window.v70={checkQuick:badQuick, checkBill:badBill, cost:cost};
 })();
 
 </script>
