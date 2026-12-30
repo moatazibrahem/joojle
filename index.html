@@ -6320,7 +6320,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='72';
+  var BUILD='73';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -12992,6 +12992,103 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
 
   if(!mount()){ var n=0, iv=setInterval(function(){ n++; if(mount()||n>40) clearInterval(iv); }, 400); }
   window.v72={draw:draw, text:text, list:list};
+})();
+
+</script>
+<script id="v73js">
+/* ===== v73: تصدير المتجر — ملف أصناف نضيف ===== */
+(function(){
+  if(window.__v73) return; window.__v73=1;
+
+  function gid(i){ return document.getElementById(i); }
+  function s(v){ return v==null?'':String(v); }
+  function SN(){ try{ var v=(window.SET&&SET.shop); if(v&&String(v).trim()) return v; }catch(e){} return 'جوجل'; }
+  function SP(){ try{ var v=(window.SET&&SET.phone); if(v&&String(v).trim()) return v; }catch(e){} return ''; }
+  function SA(){ try{ var v=(window.SET&&(SET.addr||SET.address)); if(v&&String(v).trim()) return v; }catch(e){} return ''; }
+  /* التاريخ دايماً بصيغة 2026-12-30 عشان اسم الملف يبقى ثابت */
+  function TODAY(){
+    var d=new Date(), p=function(n){ return (n<10?'0':'')+n; };
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  }
+  function say(t){ var e=gid('catsay'); if(e) e.textContent=t||''; }
+
+  function pack(){
+    var arr=[];
+    try{ arr=(window.items||[]).slice(); }catch(e){ arr=[]; }
+    var out=[];
+    for(var i=0;i<arr.length;i++){
+      var it=arr[i]; if(!it) continue;
+      var nm=s(it.name).trim(); if(!nm) continue;
+      out.push({
+        name:nm,
+        price:+it.sell||0,
+        qty:+it.qty||0,
+        unit:s(it.unit||''),
+        cat:s(it.cat||''),
+        code:s(it.code||''),
+        img:s(it.img||'')
+      });
+    }
+    out.sort(function(a,b){
+      if(a.cat!==b.cat) return a.cat<b.cat?-1:1;
+      return a.name<b.name?-1:1;
+    });
+    return {
+      app:'googl',
+      kind:'store-items',
+      version:1,
+      at:new Date().toISOString(),
+      date:TODAY(),
+      shop:{ name:SN(), phone:SP(), address:SA() },
+      count:out.length,
+      items:out
+    };
+  }
+
+  function fileName(){ return 'store-items-'+TODAY()+'.json'; }
+
+  function download(obj){
+    var txt=JSON.stringify(obj,null,1);
+    var blob=new Blob([txt],{type:'application/json;charset=utf-8'});
+    var name=fileName();
+    try{ if(typeof window.download==='function'){ window.download(blob,name); return name; } }catch(e){}
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.parentNode.removeChild(a); }catch(e){} },1500);
+    return name;
+  }
+
+  function run(){
+    var p=pack();
+    if(!p.items.length){ say('مفيش أصناف في المخزون تتصدّر'); return; }
+    var name=fileName();
+    download(p);
+    var dd=new Date(), pad2=function(n){ return (n<10?'0':'')+n; };
+    var shown='store-items-'+dd.getFullYear()+'-'+pad2(dd.getMonth()+1)+'-'+pad2(dd.getDate())+'.json';
+    say('الملف اتنزل: '+shown+' — فيه '+p.items.length+(p.items.length===1?' صنف':' أصناف')+' (من غير أي بيانات عملاء أو فواتير).');
+    try{
+      if(typeof toast==='function') toast('اتنزل '+name);
+    }catch(e){}
+  }
+
+  function mount(){
+    var sec=gid('tab-cat'); if(!sec) return false;
+    if(gid('catExport')) return true;
+    var acts=sec.querySelector('.acts');
+    if(!acts) return false;
+    var b=document.createElement('button');
+    b.id='catExport'; b.type='button'; b.textContent='تصدير المتجر';
+    b.style.borderColor='#C9A227'; b.style.color='#8a6d12';
+    b.onclick=run;
+    acts.appendChild(b);
+    return true;
+  }
+
+  if(!mount()){ var n=0, iv=setInterval(function(){ n++; if(mount()||n>60) clearInterval(iv); }, 400); }
+  window.v73={pack:pack, name:fileName, run:run};
 })();
 
 </script>
