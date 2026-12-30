@@ -6320,7 +6320,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='73';
+  var BUILD='74';
   var SPARES=4;
   var stack=['dash'], silent=false, pushes=0, askOpen=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -13066,9 +13066,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     if(!p.items.length){ say('مفيش أصناف في المخزون تتصدّر'); return; }
     var name=fileName();
     download(p);
-    var dd=new Date(), pad2=function(n){ return (n<10?'0':'')+n; };
-    var shown='store-items-'+dd.getFullYear()+'-'+pad2(dd.getMonth()+1)+'-'+pad2(dd.getDate())+'.json';
-    say('الملف اتنزل: '+shown+' — فيه '+p.items.length+(p.items.length===1?' صنف':' أصناف')+' (من غير أي بيانات عملاء أو فواتير).');
+    say('الملف اتنزل في التنزيلات — فيه '+p.items.length+(p.items.length===1?' صنف':' أصناف')+' (من غير أي بيانات عملاء أو فواتير).');
     try{
       if(typeof toast==='function') toast('اتنزل '+name);
     }catch(e){}
