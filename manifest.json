@@ -4,16 +4,18 @@
   "description": "برنامج إدارة المحل: مبيعات، فواتير، مخزون، عملاء وحسابات.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./?v=75&src=pwa",
+  "id": "/joojle/",
+  "start_url": "./?src=pwa",
   "scope": "./",
-  "id": "./",
   "display": "standalone",
   "display_override": [
-    "standalone"
+    "standalone",
+    "minimal-ui"
   ],
   "orientation": "any",
   "background_color": "#F7F7F4",
   "theme_color": "#0B3D2E",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "icon-192.png",

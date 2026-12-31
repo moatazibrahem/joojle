@@ -8,6 +8,7 @@
 <meta name="application-name" content="جوجل">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="جوجل">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
@@ -6320,7 +6321,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='75';
+  var BUILD='76';
   var SPARES=2;
   var stack=['dash'], silent=false, pushes=0, askOpen=false, allowExit=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -6807,16 +6808,31 @@ window.v27={open:openEditor,img:function(v,style){
     w.addEventListener('click',function(e){ if(e.target===w && w.parentNode) w.parentNode.removeChild(w); });
   }
 
+  function askPrompt(){
+    if(!bip) return false;
+    bip.prompt();
+    bip.userChoice.then(function(c){
+      if(c && c.outcome==='accepted'){ hideAll(); }
+      bip=null;
+    }).catch(function(){});
+    return true;
+  }
   function go(){
-    if(bip){
-      bip.prompt();
-      bip.userChoice.then(function(c){
-        if(c && c.outcome==='accepted'){ hideAll(); }
-        bip=null;
-      }).catch(function(){});
-      return;
-    }
-    steps();
+    if(askPrompt()) return;
+    /* كروم بيبعت beforeinstallprompt بعد ما الـservice worker يخلص تسجيل،
+       فبنستنى لحظة قبل ما نقول له الخطوات اليدوية */
+    var btn=$('instBarBtn')||$('instLockBtn');
+    if(btn){ btn.textContent='لحظة…'; btn.disabled=true; }
+    var tries=0;
+    var t=setInterval(function(){
+      tries++;
+      if(askPrompt()){ clearInterval(t); return; }
+      if(tries>=12){
+        clearInterval(t);
+        if(btn){ btn.textContent='تثبيت'; btn.disabled=false; }
+        steps();
+      }
+    },250);
   }
 
   function hideAll(){

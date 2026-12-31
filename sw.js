@@ -2,7 +2,7 @@
    The whole app is one page. Cache it so it opens with no connection,
    but always try the network first for the page itself so a new version
    lands as soon as he opens it while online. */
-const VERSION = 'joojle-v75';
+const VERSION = 'joojle-v76';
 const SHELL = ['./', './index.html', './manifest.json', './drive-backup.js', './sync.js', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (event) => {
