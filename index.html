@@ -6320,9 +6320,9 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='74';
-  var SPARES=4;
-  var stack=['dash'], silent=false, pushes=0, askOpen=false;
+  var BUILD='75';
+  var SPARES=2;
+  var stack=['dash'], silent=false, pushes=0, askOpen=false, allowExit=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
   var snaps={}, seen={};
 
@@ -6429,25 +6429,37 @@ window.v27={open:openEditor,img:function(v,style){
     var w=document.createElement('div');
     w.id='ivcWrap';
     w.innerHTML='<div class="ivc-card" role="dialog" aria-label="خروج">'
-      +'<p class="ivc-q">هل تود الخروج؟</p>'
-      +'<p class="ivc-sub">هتحتاج كلمة السر تاني لما تفتح البرنامج.</p>'
-      +'<div class="ivc-acts"><button type="button" id="ivc-yes">نعم</button><button type="button" id="ivc-no">لا</button></div>'
+      +'<p class="ivc-q">متأكد إنك عايز تخرج؟</p>'
+      +'<p class="ivc-sub">البيانات محفوظة. هتحتاج كلمة السر تاني لما تفتح البرنامج.</p>'
+      +'<div class="ivc-acts"><button type="button" id="ivc-yes">خروج</button><button type="button" id="ivc-no">إلغاء</button></div>'
       +'<p class="ivc-ver">نسخة '+BUILD+'</p>'
       +'</div>';
     document.body.appendChild(w);
     askOpen=true;
-    document.getElementById('ivc-no').onclick=function(){ closeAsk(); };
+    document.getElementById('ivc-no').onclick=function(){ closeAsk(); push(); };
     document.getElementById('ivc-yes').onclick=function(){
       saveEverything();
       closeAsk();
       try{ sessionStorage.removeItem('googl_in'); sessionStorage.removeItem('googl_in_v2'); }catch(e){}
-      try{ location.reload(); }catch(e){}
+      /* خروج حقيقي: نقفل النافذة لو ده ممكن (PWA مثبتة)، وإلا نرجع لورا
+         لحد ما التطبيق نفسه يتقفل. لو المتصفح منع، بنقفل البرنامج بقفل الشاشة. */
+      allowExit=true;
+      var closed=false;
+      try{ window.close(); closed=window.closed; }catch(e){}
+      if(closed) return;
+      var steps=0;
+      var t=setInterval(function(){
+        steps++;
+        if(steps>12){ clearInterval(t); try{ location.reload(); }catch(e){} return; }
+        try{ history.back(); }catch(e){ clearInterval(t); try{ location.reload(); }catch(e){} }
+      },60);
     };
     w.addEventListener('click',function(e){ if(e.target===w){ closeAsk(); } });
   }
 
   /* ---------- back ---------- */
   window.addEventListener('popstate',function(){
+    if(allowExit){ try{ history.back(); }catch(e){} return; }
     push();                                  /* a fresh spare, first thing */
     if(lockVisible()) return;
     if($('ivcWrap')){ closeAsk(); return; }
@@ -6470,11 +6482,13 @@ window.v27={open:openEditor,img:function(v,style){
   });
 
   /* keep the spare alive whatever the browser did with the last entry */
-  setInterval(function(){
-    try{
-      if(!mine(history.state)) push();
-    }catch(e){}
-  },900);
+  function ensureSpare(){
+    try{ if(!mine(history.state)) push(); }catch(e){}
+  }
+  setInterval(ensureSpare,1500);
+  window.addEventListener('pageshow',function(){ setTimeout(ensureSpare,50); });
+  window.addEventListener('focus',function(){ setTimeout(ensureSpare,50); });
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(ensureSpare,50); });
 
   /* never lose what he was typing, even if the app does get closed */
   window.addEventListener('pagehide',function(){ try{ saveEverything(); }catch(e){} });
