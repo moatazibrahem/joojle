@@ -6324,7 +6324,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='80';
+  var BUILD='81';
   var SPARES=2;
   var stack=['dash'], silent=false, pushes=0, askOpen=false, allowExit=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -14313,7 +14313,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     {k:'googl_consign_v1',  c:'consign',  rep:function(x){ return x.rep||null; }},
     {k:'googl_contacts_v1', c:'contacts', rep:function(x){ return null; }},
     {k:'googl_acc_v1',      c:'accounts', rep:function(x){ return null; }},
-    {k:'googl_shop_v1',     c:'moves',    rep:function(x){ return null; }}
+    {k:'googl_shop_v1',     c:'moves',    rep:function(x){ return x.rep||null; }}
   ];
 
   function $(id){ return document.getElementById(id); }
@@ -14398,7 +14398,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     var r=window.__sbRole;
     if(r!=='rep') return true;
     if(b.gone) return false;
-    if(b.cfg.c!=='invoices' && b.cfg.c!=='consign') return false;
+    if(b.cfg.c!=='invoices' && b.cfg.c!=='consign' && b.cfg.c!=='moves') return false;
     return String(b.cfg.rep(b.row)||'')===String(window.__sbRep||'');
   }
   function pending(){
@@ -14450,6 +14450,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
       if(c==='items') return window.items;
       if(c==='invoices') return window.invoices;
       if(c==='reps' && window.v78 && window.v78.reps) return window.v78.reps();
+      if(c==='moves') return window.db;
     }catch(e){}
     return null;
   }
@@ -14706,6 +14707,65 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(start,120); });
   else setTimeout(start,120);
   var n=0, iv=setInterval(function(){ n++; if(card()||n>40) clearInterval(iv); },400);
+})();
+
+</script>
+<script id="v81js">
+/* ===== v81: المندوب بيشوف اللي ليه بس + البيعة السريعة بتتزامن =====
+   على جهاز المندوب بتختفي شاشات المخزون والشراء والمصروف والخزنة والموظفين
+   والتقارير والعملاء، ويفضل له: الرئيسية، بيعة جديدة، الفواتير، الإعدادات.
+   كل ده في الواجهة؛ السيرفر أصلاً بيرفض أي كتابة مش من حقه. */
+(function(){
+  if(window.__v81) return; window.__v81=1;
+
+  var ALLOW={dash:1,sale:1,bill:1,set:1};
+  var HIDE=['inv','buy','exp','debt','acc','emp','cont','rep','reps','usr','pick','ret','follow','mnt','sales','cred','calc'];
+
+  function isRep(){ return window.__sbRole==='rep'; }
+
+  function css(){
+    if(document.getElementById('v81css')) return;
+    var st=document.createElement('style'); st.id='v81css';
+    var sel=[];
+    HIDE.forEach(function(t){
+      sel.push('body.repmode #nav a[data-tab="'+t+'"]');
+      sel.push('body.repmode #apps .app[data-tab="'+t+'"]');
+    });
+    st.textContent=sel.join(',')+'{display:none!important}';
+    document.head.appendChild(st);
+  }
+
+  function mark(){
+    var on=isRep();
+    var b=document.body;
+    if(!b) return;
+    if(on && b.className.indexOf('repmode')<0) b.className=(b.className+' repmode').trim();
+    if(!on && b.className.indexOf('repmode')>=0) b.className=b.className.replace(/\brepmode\b/g,'').trim();
+    /* لو الشاشة المفتوحة اتخفت، ارجع للرئيسية */
+    if(on){
+      var cur=document.querySelector('#nav a.on');
+      var t=cur?cur.getAttribute('data-tab'):'';
+      if(t && !ALLOW[t] && window.go) window.go('dash');
+    }
+  }
+
+  /* حارس على التنقل نفسه */
+  var g=window.go;
+  if(typeof g==='function'){
+    window.go=function(k){
+      if(isRep() && k && !ALLOW[k]) k='dash';
+      return g.apply(this,arguments.length?[k]:[]);
+    };
+  }
+
+  function start(){
+    css();
+    mark();
+    setInterval(mark,1200);
+    window.addEventListener('pageshow',mark);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(start,150); });
+  else setTimeout(start,150);
 })();
 
 </script>
