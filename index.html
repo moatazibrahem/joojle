@@ -6324,7 +6324,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='82';
+  var BUILD='83';
   var SPARES=2;
   var stack=['dash'], silent=false, pushes=0, askOpen=false, allowExit=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -14769,7 +14769,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
 })();
 
 </script>
-<script id="v82js">
+<script id="v83js">
 /* ===== v82: كود دخول لكل مندوب =====
    صاحب المحل بيعمل للمندوب كود من شاشة المناديب، ويبعتهوله واتساب.
    المندوب بيكتب الكود بس، والبرنامج بيدخله على شغله هو.
@@ -14845,14 +14845,17 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     if(n.indexOf('0')===0) n='20'+n.slice(1);
     return n;
   }
-  function waText(rep){
-    return 'أهلاً '+rep.name+'،\nده برنامج المحل بتاعنا: '+APP+'\n\nكود الدخول بتاعك: '+rep.code+
-           '\n\nنزّل البرنامج وافتحه، واكتب الكود في أول شاشة. الكود ده ليك انت بس، متبعتهوش لحد.';
+  function waTextLink(rep){
+    return APP;
   }
-  function openWa(rep){
+  function waTextCode(rep){
+    return 'كود الدخول بتاعك: '+rep.code+'\n\nاكتبه في أول شاشة في البرنامج. الكود ده ليك انت بس، متبعتهوش لحد.';
+  }
+  function openWa(rep,kind){
     var n=waPhone(rep.phone);
     if(!n){ alert('مفيش رقم موبايل للمندوب ده — عدّله الأول.'); return; }
-    window.open('https://wa.me/'+n+'?text='+encodeURIComponent(waText(rep)),'_blank');
+    var txt=(kind==='code')?waTextCode(rep):waTextLink(rep);
+    window.open('https://wa.me/'+n+'?text='+encodeURIComponent(txt),'_blank');
   }
 
   function decorate(){
@@ -14871,7 +14874,8 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
       var d=document.createElement('div'); d.className='v82blk';
       if(rep.code){
         d.innerHTML='<div class="v82c"><i>كود دخول '+esc(rep.name)+'</i><b>'+esc(rep.code)+'</b></div>'
-          +'<button class="v82wa" data-rep="'+esc(rep.id)+'">واتساب للكود</button>'
+          +'<button class="v82wa" data-rep="'+esc(rep.id)+'">واتساب باللينك</button>'
+          +'<button class="v82wc" data-rep="'+esc(rep.id)+'">واتساب بالكود</button>'
           +'<button class="v82new" data-rep="'+esc(rep.id)+'">كود جديد</button>';
       }else{
         d.innerHTML='<button class="v82mk" data-rep="'+esc(rep.id)+'">اعمل كود دخول</button>';
@@ -14890,6 +14894,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
       '.v82c b{font-size:20px;letter-spacing:3px;color:#0B3D2E;font-family:ui-monospace,monospace}',
       '.v82blk button{font-family:inherit;font-size:12.5px;padding:8px 13px;border-radius:9px;border:1px solid #DCE4DD;background:#fff;color:#0B3D2E;cursor:pointer}',
       '.v82blk button.v82wa{background:#1E9E5A;border-color:#1E9E5A;color:#fff;font-weight:bold}',
+      '.v82blk button.v82wc{background:#0B3D2E;border-color:#0B3D2E;color:#fff;font-weight:bold}',
       '.v82blk button.v82mk{background:#0B3D2E;border-color:#0B3D2E;color:#fff;font-weight:bold}',
       '.v82gate{margin-top:14px;border-top:1px solid #E4E8E2;padding-top:12px}',
       '.v82gate p{font-size:12.5px;color:#7A8580;margin:0 0 8px}',
@@ -14930,7 +14935,8 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
         while(t && t!==box && !t.getAttribute) t=t.parentNode;
         var id=t&&t.getAttribute?t.getAttribute('data-rep'):null;
         if(!id) return;
-        if(t.className.indexOf('v82wa')>=0){ var r=repById(id); if(r) openWa(r); }
+        if(t.className.indexOf('v82wa')>=0){ var r=repById(id); if(r) openWa(r,'link'); }
+        else if(t.className.indexOf('v82wc')>=0){ var r2=repById(id); if(r2) openWa(r2,'code'); }
         else if(t.className.indexOf('v82new')>=0){ if(confirm('الكود القديم هيبقى مش شغال. تعمل كود جديد؟')) makeCode(id,true); }
         else if(t.className.indexOf('v82mk')>=0){ makeCode(id,false); }
       });
