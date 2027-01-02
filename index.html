@@ -6324,7 +6324,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='81';
+  var BUILD='82';
   var SPARES=2;
   var stack=['dash'], silent=false, pushes=0, askOpen=false, allowExit=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -14766,6 +14766,224 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(start,150); });
   else setTimeout(start,150);
+})();
+
+</script>
+<script id="v82js">
+/* ===== v82: كود دخول لكل مندوب =====
+   صاحب المحل بيعمل للمندوب كود من شاشة المناديب، ويبعتهوله واتساب.
+   المندوب بيكتب الكود بس، والبرنامج بيدخله على شغله هو.
+   الكود بيتحول لحساب داخلي مخفي (c-<code>@shop.joojle) بكلمة سر مشتركة،
+   فالسيرفر بيعرف المندوب من غير ما المندوب يشوف باسورد. */
+(function(){
+  if(window.__v82) return; window.__v82=1;
+
+  var SB='https://khexkezgvfeewiwgdvyj.supabase.co';
+  var AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoZXhrZXpndmZlZXdpd2dkdnlqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MjE4NTUsImV4cCI6MjExNDI5Nzg1NX0.6mlO97PLsEX6gKl-BKRjzxGE6uIVKJ0TmO_A623diV0';
+  var APP='https://moatazibrahem.github.io/joojle/';
+  var RKEY='googl_reps_v1', SKEY='googl_sb_session_v1';
+  var AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function ls(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)); return (v==null)?d:v; }catch(e){ return d; } }
+  function ss(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  function sess(){ return ls(SKEY,null); }
+
+  function newCode(){
+    var c='';
+    for(var i=0;i<6;i++) c+=AB.charAt(Math.floor(Math.random()*AB.length));
+    return c;
+  }
+  function codeEmail(code){ return 'c-'+String(code).toLowerCase()+'@shop.joojle'; }
+  function codePass(code){ return 'jj-'+String(code).toLowerCase()+'-shop9'; }
+
+  function api(path,opts){
+    opts=opts||{};
+    var h={'apikey':AK,'Content-Type':'application/json'};
+    var s=sess(); if(opts.auth && s && s.access_token) h['Authorization']='Bearer '+s.access_token;
+    if(opts.headers) for(var k in opts.headers) h[k]=opts.headers[k];
+    return fetch(SB+path,{method:opts.method||'GET',headers:h,body:opts.body?JSON.stringify(opts.body):undefined})
+      .then(function(r){ return r.text().then(function(t){
+        var j=null; try{ j=t?JSON.parse(t):null; }catch(e){ j=t; }
+        if(!r.ok) throw new Error((j&&(j.message||j.msg||j.error_description))||('HTTP '+r.status));
+        return j;
+      }); });
+  }
+
+  /* ---------- reps array ---------- */
+  function reps(){ try{ return (window.v78 && window.v78.reps()) || []; }catch(e){ return []; } }
+  function saveReps(){
+    var a=reps();
+    try{ localStorage.setItem(RKEY, JSON.stringify(a)); }catch(e){}
+    try{ if(window.v78 && window.v78.render) window.v78.render(); }catch(e){}
+  }
+  function repById(id){ var a=reps(); for(var i=0;i<a.length;i++) if(String(a[i].id)===String(id)) return a[i]; return null; }
+
+  /* ---------- accounts ---------- */
+  function makeAccount(code,rep){
+    return api('/auth/v1/signup',{method:'POST',body:{email:codeEmail(code),password:codePass(code)}})
+      .then(function(j){
+        var uid=(j&&j.user&&j.user.id)||null;
+        if(!uid) throw new Error('مش عارف أعمل حساب للمندوب');
+        return api('/rest/v1/members',{method:'POST',auth:true,
+          headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},
+          body:{user_id:uid,shop_id:'joojle',role:'rep',rep_id:rep.id,name:rep.name}})
+          .then(function(){ return uid; });
+      });
+  }
+  function dropMember(uid){
+    if(!uid) return Promise.resolve();
+    return api('/rest/v1/members?user_id=eq.'+uid,{method:'DELETE',auth:true,headers:{'Prefer':'return=minimal'}}).catch(function(){});
+  }
+
+  /* ---------- owner screen ---------- */
+  function waPhone(p){
+    var n=String(p||'').replace(/[^0-9]/g,'');
+    if(!n) return '';
+    if(n.indexOf('00')===0) n=n.slice(2);
+    if(n.indexOf('0')===0) n='20'+n.slice(1);
+    return n;
+  }
+  function waText(rep){
+    return 'أهلاً '+rep.name+'،\nده برنامج المحل بتاعنا: '+APP+'\n\nكود الدخول بتاعك: '+rep.code+
+           '\n\nنزّل البرنامج وافتحه، واكتب الكود في أول شاشة. الكود ده ليك انت بس، متبعتهوش لحد.';
+  }
+  function openWa(rep){
+    var n=waPhone(rep.phone);
+    if(!n){ alert('مفيش رقم موبايل للمندوب ده — عدّله الأول.'); return; }
+    window.open('https://wa.me/'+n+'?text='+encodeURIComponent(waText(rep)),'_blank');
+  }
+
+  function decorate(){
+    var box=$('tab-reps'); if(!box) return;
+    var rows=box.querySelectorAll('.rp-row');
+    if(!rows.length) return;
+    var a=reps();
+    for(var i=0;i<rows.length;i++){
+      var row=rows[i];
+      var nm=row.querySelector('.rp-top b');
+      var name=nm?nm.textContent.trim():'';
+      var rep=null;
+      for(var k=0;k<a.length;k++){ if(!rep && String(a[k].name||'').trim()===name) rep=a[k]; }
+      if(!rep) continue;
+      var old=row.querySelector('.v82blk'); if(old && old.parentNode) old.parentNode.removeChild(old);
+      var d=document.createElement('div'); d.className='v82blk';
+      if(rep.code){
+        d.innerHTML='<div class="v82c"><i>كود دخول '+esc(rep.name)+'</i><b>'+esc(rep.code)+'</b></div>'
+          +'<button class="v82wa" data-rep="'+esc(rep.id)+'">واتساب للكود</button>'
+          +'<button class="v82new" data-rep="'+esc(rep.id)+'">كود جديد</button>';
+      }else{
+        d.innerHTML='<button class="v82mk" data-rep="'+esc(rep.id)+'">اعمل كود دخول</button>';
+      }
+      var acts=row.querySelector('.rp-acts');
+      row.insertBefore(d, acts||null);
+    }
+  }
+  function css(){
+    if($('v82css')) return;
+    var st=document.createElement('style'); st.id='v82css';
+    st.textContent=[
+      '.v82blk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#F7FAF7;border:1px dashed #CFDCD2;border-radius:12px;padding:10px 12px;margin-bottom:10px}',
+      '.v82c{flex:1;min-width:150px}',
+      '.v82c i{display:block;font-style:normal;font-size:11px;color:#7A8580;margin-bottom:3px}',
+      '.v82c b{font-size:20px;letter-spacing:3px;color:#0B3D2E;font-family:ui-monospace,monospace}',
+      '.v82blk button{font-family:inherit;font-size:12.5px;padding:8px 13px;border-radius:9px;border:1px solid #DCE4DD;background:#fff;color:#0B3D2E;cursor:pointer}',
+      '.v82blk button.v82wa{background:#1E9E5A;border-color:#1E9E5A;color:#fff;font-weight:bold}',
+      '.v82blk button.v82mk{background:#0B3D2E;border-color:#0B3D2E;color:#fff;font-weight:bold}',
+      '.v82gate{margin-top:14px;border-top:1px solid #E4E8E2;padding-top:12px}',
+      '.v82gate p{font-size:12.5px;color:#7A8580;margin:0 0 8px}',
+      '.v82gate input{width:100%;text-align:center;letter-spacing:4px;font-weight:bold;font-size:18px;text-transform:uppercase}',
+      '.v82gate .err{color:#B03A3A;font-size:12px;min-height:16px;margin-top:6px}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  var busy=false;
+  function makeCode(repId,rotate){
+    if(busy) return; busy=true;
+    var rep=repById(repId);
+    if(!rep){ busy=false; return; }
+    if(!sess()){ busy=false; alert('سجّل دخولك للسحابة الأول من الإعدادات، وبعدها أقدر أعمل كود للمندوب.'); return; }
+    var old=rep.uid||null;
+    var code=newCode();
+    makeAccount(code,rep).then(function(uid){
+      rep.code=code; rep.uid=uid; saveReps();
+      return dropMember(old).then(function(){
+        busy=false;
+        if(rotate) alert('الكود اتغيّر. الكود القديم بقى مش شغال — ابعت الجديد للمندوب.');
+        try{ if(window.v80 && window.v80.tick) window.v80.tick(); }catch(e){}
+        decorate();
+      });
+    }).catch(function(e){
+      busy=false;
+      alert('مش عارف أعمل الكود: '+(e&&e.message||e));
+    });
+  }
+
+  function wire(){
+    var box=$('tab-reps');
+    if(box && !box.__v82wired){
+      box.__v82wired=1;
+      box.addEventListener('click',function(e){
+        var t=e.target;
+        while(t && t!==box && !t.getAttribute) t=t.parentNode;
+        var id=t&&t.getAttribute?t.getAttribute('data-rep'):null;
+        if(!id) return;
+        if(t.className.indexOf('v82wa')>=0){ var r=repById(id); if(r) openWa(r); }
+        else if(t.className.indexOf('v82new')>=0){ if(confirm('الكود القديم هيبقى مش شغال. تعمل كود جديد؟')) makeCode(id,true); }
+        else if(t.className.indexOf('v82mk')>=0){ makeCode(id,false); }
+      });
+    }
+    if(window.v78 && window.v78.render && !window.v78.__v82wrap){
+      var orig=window.v78.render;
+      window.v78.render=function(){ var r=orig.apply(this,arguments); try{ decorate(); }catch(e){} return r; };
+      window.v78.__v82wrap=1;
+    }
+  }
+
+  /* ---------- the rep gate on the lock screen ---------- */
+  function gate(){
+    var lock=$('lock'); if(!lock || $('v82gate')) return;
+    var card=lock.querySelector('.lockcard'); if(!card) return;
+    css();
+    var d=document.createElement('div'); d.className='v82gate';
+    d.innerHTML='<p>مندوب؟ اكتب كود الدخول اللي وصلك من المحل.</p>'
+      +'<input id="v82code" placeholder="XXXXXX" autocomplete="off" inputmode="text">'
+      +'<button class="btn" id="v82go" style="margin-top:8px">دخول بالكود</button>'
+      +'<div class="err" id="v82err"></div>';
+    card.appendChild(d);
+    $('v82go').addEventListener('click',submitCode);
+    $('v82code').addEventListener('keydown',function(e){ if(e.key==='Enter') submitCode(); });
+  }
+  function submitCode(){
+    var code=String(($('v82code')||{}).value||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+    var er=$('v82err');
+    if(code.length<4){ if(er) er.textContent='اكتب الكود كامل'; return; }
+    if(er) er.textContent='بنتأكد من الكود…';
+    api('/auth/v1/token?grant_type=password',{method:'POST',body:{email:codeEmail(code),password:codePass(code)}})
+      .then(function(j){
+        var s={access_token:j.access_token,refresh_token:j.refresh_token,
+               expires_at:Date.now()+(+j.expires_in||3600)*1000-60000,user:j.user||null};
+        ss(SKEY,s);
+        try{ sessionStorage.setItem('googl_in','1'); }catch(e){}
+        try{ localStorage.setItem('googl_rep_code',JSON.stringify(code)); }catch(e){}
+        location.reload();
+      })
+      .catch(function(){ if(er) er.textContent='الكود مش صح. راجع الرسالة اللي جاتلك من المحل.'; });
+  }
+
+  function start(){
+    css();
+    wire();
+    gate();
+    decorate();
+    setInterval(function(){ wire(); decorate(); }, 1500);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(start,400); });
+  else setTimeout(start,400);
+
+  window.v82={code:newCode, make:makeCode, decorate:decorate};
 })();
 
 </script>
