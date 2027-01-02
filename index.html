@@ -6324,7 +6324,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='83';
+  var BUILD='84';
   var SPARES=2;
   var stack=['dash'], silent=false, pushes=0, askOpen=false, allowExit=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -14628,7 +14628,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     c.querySelector('span').textContent=t;
     c.title=t;
   }
-  function paint(){ try{ chip(); }catch(e){} }
+  function paint(){ try{ chip(); }catch(e){} try{ if(typeof fill==='function') fill(); }catch(e){} }
 
   /* ---------- the settings card ---------- */
   function card(){
