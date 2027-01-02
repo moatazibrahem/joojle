@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<script id="v88head">try{if(sessionStorage.getItem("googl_once")==="1"){sessionStorage.removeItem("googl_once");}else if(localStorage.getItem("googl_remember_v1")!=="1"){sessionStorage.removeItem("googl_in");}}catch(e){}</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
@@ -6324,7 +6326,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='87';
+  var BUILD='88';
   var SPARES=2;
   var stack=['dash'], silent=false, pushes=0, askOpen=false, allowExit=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -14984,8 +14986,9 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
         var s={access_token:j.access_token,refresh_token:j.refresh_token,
                expires_at:Date.now()+(+j.expires_in||3600)*1000-60000,user:j.user||null};
         ss(SKEY,s);
-        try{ sessionStorage.setItem('googl_in','1'); }catch(e){}
+        try{ sessionStorage.setItem('googl_in','1'); sessionStorage.setItem('googl_once','1'); }catch(e){}
         try{ localStorage.setItem('googl_rep_code',JSON.stringify(code)); }catch(e){}
+        try{ sessionStorage.setItem('googl_once','1'); }catch(e){}
         location.reload();
       })
       .catch(function(){ if(er) er.textContent='الكود مش صح. راجع الرسالة اللي جاتلك من المحل.'; });
@@ -15214,6 +15217,40 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
   /* الإعدادات بتترسم بعدين، فنجرب كام مرة بس في أول ثانيتين */
   var n=0, iv=setInterval(function(){ settingsRow(); lockOpt(); if(++n>6) clearInterval(iv); },350);
   window.v87={on:on};
+})();
+
+</script>
+<script id="v88js">
+/* ===== v88: القفل ميفتحش لوحده =====
+   جلسة الجهاز (googl_in) بقت تصريح مرة واحدة بس: بتتقرا وتتمسح أول تحميل.
+   يعني كل مرة يفتح البرنامج بيسأل الباسورد، إلا لو هو فعّل
+   «افتح من غير باسورد على الجهاز ده» بنفسه. */
+(function(){
+  if(window.__v88) return; window.__v88=1;
+  var RK='googl_remember_v1';
+  var once=null;
+  try{ once=sessionStorage.getItem('googl_in'); }catch(e){}
+  if(once) { try{ sessionStorage.removeItem('googl_in'); }catch(e){} }
+  var remember=false;
+  try{ remember=localStorage.getItem(RK)==='1'; }catch(e){}
+  if(once || remember){
+    try{ sessionStorage.setItem('googl_in','1'); }catch(e){}
+    return;
+  }
+  /* مفيش تصريح: نقفل تاني ونطلب الباسورد */
+  function relock(){
+    try{ sessionStorage.removeItem('googl_in'); }catch(e){}
+    var l=document.getElementById('lock');
+    if(!l) return;
+    if(l.style.display!=='none') return;
+    try{ if(typeof authInit==='function') authInit(); }catch(e){ l.style.display='flex'; }
+    l.style.display='flex';
+    var p=document.getElementById('au_pass');
+    if(p){ try{ p.value=''; }catch(e){} }
+  }
+  relock();
+  setTimeout(relock,120);
+  setTimeout(relock,600);
 })();
 
 </script>
