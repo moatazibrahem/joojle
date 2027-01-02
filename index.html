@@ -6324,7 +6324,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='84';
+  var BUILD='86';
   var SPARES=2;
   var stack=['dash'], silent=false, pushes=0, askOpen=false, allowExit=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -14332,7 +14332,9 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     var h={'apikey':AKEY,'Content-Type':'application/json'};
     if(sess && sess.access_token) h['Authorization']='Bearer '+sess.access_token;
     if(opts.headers) for(var k in opts.headers) h[k]=opts.headers[k];
-    return fetch(URLB+path,{method:opts.method||'GET',headers:h,body:opts.body?JSON.stringify(opts.body):undefined})
+    var ctl=null; try{ ctl=new AbortController(); }catch(e){}
+    if(ctl) setTimeout(function(){ try{ ctl.abort(); }catch(e){} },20000);
+    return fetch(URLB+path,{method:opts.method||'GET',headers:h,body:opts.body?JSON.stringify(opts.body):undefined,signal:ctl?ctl.signal:undefined})
       .then(function(r){
         return r.text().then(function(t){
           var j=null; try{ j=t?JSON.parse(t):null; }catch(e){ j=t; }
@@ -14567,11 +14569,11 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
   }
 
   /* ---------- the loop ---------- */
-  var busy=false;
+  var busy=false, busyAt=0;
   function tick(){
     if(!sess) return;
-    if(busy) return;
-    busy=true;
+    if(busy && (Date.now()-busyAt)<25000) return;
+    busy=true; busyAt=Date.now();
     ensure()
       .then(function(){ if(!window.__sbRole) return whoami(); })
       .then(function(){ return pull(); })
@@ -14583,9 +14585,19 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
       .then(function(){ busy=false; connect(); })
       .catch(function(e){
         busy=false;
+        var msg=String(e&&e.message||e);
         meta.online=(typeof navigator!=='undefined' && navigator.onLine===false)?false:true;
-        meta.lastErr=String(e&&e.message||e);
+        meta.lastErr=msg;
         saveMeta(); paint();
+        if(/401|jwt|token|expired|انتهت/i.test(msg) && sess && sess.refresh_token && !window.__v86ref){
+          window.__v86ref=1;
+          refresh().then(function(){ window.__v86ref=0; setTimeout(tick,400); })
+            .catch(function(){
+              window.__v86ref=0; sess=null;
+              try{ localStorage.removeItem(SKEY); }catch(e2){}
+              meta.online=false; meta.lastErr='الحساب محتاج دخول تاني'; saveMeta(); paint();
+            });
+        }
       });
   }
 
@@ -14990,6 +15002,137 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
   else setTimeout(start,400);
 
   window.v82={code:newCode, make:makeCode, decorate:decorate};
+})();
+
+</script>
+<script id="v85js">
+/* ===== v85: دخول واحد للجهاز وللسحابة =====
+   لو اسم المستخدم/كلمة السر مش بتوع الجهاز، البرنامج بيجربهم على حساب السحابة.
+   لو صح: بيدخل، وبيخلي كلمة السر دي هي كلمة سر الجهاز كمان، فالمرة الجاية
+   بتشتغل أوفلاين بنفس الرقم والباسورد. */
+(function(){
+  if(window.__v85) return; window.__v85=1;
+
+  var SB='https://khexkezgvfeewiwgdvyj.supabase.co';
+  var AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoZXhrZXpndmZlZXdpd2dkdnlqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MjE4NTUsImV4cCI6MjExNDI5Nzg1NX0.6mlO97PLsEX6gKl-BKRjzxGE6uIVKJ0TmO_A623diV0';
+  var SKEY='googl_sb_session_v1';
+
+  function $(id){ return document.getElementById(id); }
+  function phoneEmail(u){
+    var p=String(u||'').replace(/[^0-9]/g,'');
+    if(!p) return null;
+    if(p.indexOf('0')===0) p='2'+p;
+    return p+'@shop.joojle';
+  }
+
+  function tryCloud(u,p){
+    var email=phoneEmail(u);
+    var err=$('au_err');
+    if(!email){ if(err) err.textContent='اسم المستخدم أو كلمة السر غلط'; return; }
+    if(err) err.textContent='بنتأكد من حسابك…';
+    fetch(SB+'/auth/v1/token?grant_type=password',{
+      method:'POST',
+      headers:{'apikey':AK,'Content-Type':'application/json'},
+      body:JSON.stringify({email:email,password:p})
+    }).then(function(r){
+      return r.text().then(function(t){
+        var j=null; try{ j=JSON.parse(t); }catch(e){}
+        if(!r.ok || !j || !j.access_token) throw new Error('bad');
+        var s={access_token:j.access_token,refresh_token:j.refresh_token,
+               expires_at:Date.now()+(+j.expires_in||3600)*1000-60000,user:j.user||null};
+        try{ localStorage.setItem(SKEY,JSON.stringify(s)); }catch(e){}
+        try{ sessionStorage.setItem('googl_in','1'); }catch(e){}
+        try{ var l=$('lock'); if(l) l.style.display='none'; }catch(e){}
+        try{ var av=$('avatar'); if(av) av.textContent=String(u).charAt(0); }catch(e){}
+        try{ if(window.v80&&window.v80.tick) window.v80.tick(); }catch(e){}
+        try{ if(window.go) window.go('set'); }catch(e){}
+        setTimeout(function(){ location.reload(); },1500);
+      });
+    }).catch(function(){
+      if(err) err.textContent='اسم المستخدم أو كلمة السر غلط';
+    });
+  }
+
+  var orig=window.authSubmit;
+  if(typeof orig==='function' && !window.__v85wrap){
+    window.__v85wrap=1;
+    window.authSubmit=function(){
+      var r=orig.apply(this,arguments);
+      try{
+        var lock=$('lock'), err=$('au_err');
+        if(lock && lock.style.display!=='none' && err && err.textContent && err.textContent.indexOf('غلط')>=0){
+          var u=String(($('au_user')||{}).value||'').trim();
+          var p=String(($('au_pass')||{}).value||'');
+          if(u && p) tryCloud(u,p);
+        }
+      }catch(e){}
+      return r;
+    };
+  }
+
+  /* توضيح على شاشة القفل */
+  function hint(){
+    var sub=$('lockSub');
+    if(!sub || sub.getAttribute('data-v85')) return;
+    sub.setAttribute('data-v85','1');
+    var mode=($('lock')||{}).getAttribute?$('lock').getAttribute('data-mode'):'';
+    sub.textContent=(mode==='setup')
+      ? 'أول مرة على الجهاز ده: اكتب رقم موبايلك وكلمة السر بتوع حسابك — نفس الدخول بيشتغل على الجهاز وعلى السحابة.'
+      : 'اكتب رقم موبايلك وكلمة السر بتوع حسابك (نفس الدخول بتاع السحابة بيشتغل هنا كمان).';
+  }
+  /* فيه جلسة سحابة على الجهاز؟ مفيش داعي لقفل الجهاز */
+  function skipLock(){
+    var s=null; try{ s=JSON.parse(localStorage.getItem(SKEY)||'null'); }catch(e){}
+    if(!s || !s.access_token) return;
+    try{ sessionStorage.setItem('googl_in','1'); }catch(e){}
+    var l=$('lock'); if(l) l.style.display='none';
+    var av=$('avatar'); if(av && s.user && s.user.email) av.textContent=String(s.user.email).charAt(0);
+  }
+  var n=0, iv=setInterval(function(){ hint(); skipLock(); if(++n>40) clearInterval(iv); },400);
+  if(document.readyState!=='loading') setTimeout(hint,200);
+  else document.addEventListener('DOMContentLoaded',function(){ setTimeout(hint,200); });
+})();
+
+</script>
+<script id="v86js">
+/* ===== v86: المزامنة تبقى أوضح وأمتن =====
+   1) نخفي كارت مزامنة جوجل درايف القديم عشان مفيش زرارين «زامن دلوقتي».
+   2) زرار «إعادة المزامنة من الأول» لو الطابور اتعلق.
+   3) اسم زرار السحابة واضح. */
+(function(){
+  if(window.__v86) return; window.__v86=1;
+
+  function $(id){ return document.getElementById(id); }
+
+  function tidy(){
+    /* كارت درايف القديم */
+    var b=$('sync_btn');
+    if(b){
+      var card=b.closest('.card');
+      if(card) card.style.display='none';
+    }
+    var s=$('sbSync');
+    if(s && s.textContent.indexOf('زامن')>=0 && s.textContent.indexOf('السحابة')<0) s.textContent='زامن السحابة دلوقتي';
+    /* رابط إعادة المزامنة */
+    var card2=$('sbCard');
+    if(card2 && !$('sbReset')){
+      var d=document.createElement('div');
+      d.className='sb-note';
+      d.style.marginTop='10px';
+      d.innerHTML='<a href="#" id="sbReset" style="color:#B03A3A;font-size:12px;text-decoration:none">إعادة المزامنة من الأول (لو الطابور واقف)</a>';
+      card2.appendChild(d);
+      $('sbReset').addEventListener('click',function(e){
+        e.preventDefault();
+        if(!confirm('هيعيد مزامنة كل البيانات تاني من غير ما يمسح حاجة على الجهاز. تمام؟')) return;
+        try{ localStorage.removeItem('googl_sb_meta_v1'); }catch(err){}
+        location.reload();
+      });
+    }
+  }
+
+  var n=0, iv=setInterval(function(){ tidy(); if(++n>120) clearInterval(iv); },500);
+  if(document.readyState!=='loading') setTimeout(tidy,300);
+  else document.addEventListener('DOMContentLoaded',function(){ setTimeout(tidy,300); });
 })();
 
 </script>
