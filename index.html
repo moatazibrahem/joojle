@@ -6324,7 +6324,7 @@ window.v27={open:openEditor,img:function(v,style){
        and only at الرئيسية asks «هل تود الخروج؟»;
      • state is saved before the question, and again if the page is hidden. */
 (function(){
-  var BUILD='86';
+  var BUILD='87';
   var SPARES=2;
   var stack=['dash'], silent=false, pushes=0, askOpen=false, allowExit=false;
   var LAYERS=['pmMgr','ivxWrap','pkSheet','sheetWrap','r58Wrap','pkAdd','ivWrap'];
@@ -14712,7 +14712,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     paint();
     if(sess){ connect(); setTimeout(tick,1200); }
     setInterval(function(){ if(sess) tick(); },8000);
-    setInterval(paint,3000);
+    setInterval(paint,5000);
     window.addEventListener('online',function(){ tick(); });
     window.addEventListener('offline',function(){ meta.online=false; saveMeta(); paint(); });
   }
@@ -14773,7 +14773,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
   function start(){
     css();
     mark();
-    setInterval(mark,1200);
+    var v81iv=setInterval(function(){ mark(); if(window.__sbRole) clearInterval(v81iv); },1200);
     window.addEventListener('pageshow',mark);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(start,150); });
@@ -14996,7 +14996,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     wire();
     gate();
     decorate();
-    setInterval(function(){ wire(); decorate(); }, 1500);
+    var v82n=0, v82iv=setInterval(function(){ wire(); decorate(); if(++v82n>3) clearInterval(v82iv); },1500);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(start,400); });
   else setTimeout(start,400);
@@ -15088,7 +15088,7 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     var l=$('lock'); if(l) l.style.display='none';
     var av=$('avatar'); if(av && s.user && s.user.email) av.textContent=String(s.user.email).charAt(0);
   }
-  var n=0, iv=setInterval(function(){ hint(); skipLock(); if(++n>40) clearInterval(iv); },400);
+  var n=0, iv=setInterval(function(){ hint(); if(++n>3) clearInterval(iv); },400);
   if(document.readyState!=='loading') setTimeout(hint,200);
   else document.addEventListener('DOMContentLoaded',function(){ setTimeout(hint,200); });
 })();
@@ -15130,9 +15130,90 @@ window.MaintDue={due:due,render:render,next:nextVisit,mark:markDone};
     }
   }
 
-  var n=0, iv=setInterval(function(){ tidy(); if(++n>120) clearInterval(iv); },500);
+  var v86n=0, v86iv=setInterval(function(){ tidy(); if(++v86n>3) clearInterval(v86iv); },500);
   if(document.readyState!=='loading') setTimeout(tidy,300);
   else document.addEventListener('DOMContentLoaded',function(){ setTimeout(tidy,300); });
+})();
+
+</script>
+<script id="v87js">
+/* ===== v87: فتح البرنامج بيد المستخدم + خفة =====
+   مفيش دخول تلقائي لحساب صاحب المحل. لو عايز الجهاز يفتح من غير باسورد،
+   بيختار ده بنفسه من شاشة القفل أو من الإعدادات، وينفع يقفله في أي وقت. */
+(function(){
+  if(window.__v87) return; window.__v87=1;
+
+  var RK='googl_remember_v1';
+  function $(id){ return document.getElementById(id); }
+  function on(){ try{ return localStorage.getItem(RK)==='1'; }catch(e){ return false; } }
+
+  function css(){
+    if($('v87css')) return;
+    var st=document.createElement('style'); st.id='v87css';
+    st.textContent='.v87rem{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;color:#5C6B63}'
+      +'.v87rem input{width:18px;height:18px;margin:0}'
+      +'.v87row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:12.5px;color:#5C6B63}';
+    document.head.appendChild(st);
+  }
+
+  /* الخيار على شاشة القفل */
+  function lockOpt(){
+    var card=document.querySelector('#lock .lockcard');
+    if(!card || $('v87remWrap')) return;
+    css();
+    var d=document.createElement('label');
+    d.className='v87rem'; d.id='v87remWrap';
+    d.innerHTML='<input type="checkbox" id="v87rem"><span>افتح البرنامج على الجهاز ده من غير باسورد كل مرة</span>';
+    var btn=$('au_btn');
+    if(btn && btn.parentNode) btn.parentNode.insertBefore(d,btn);
+    else card.appendChild(d);
+    var c=$('v87rem');
+    c.checked=on();
+    c.addEventListener('change',function(){
+      try{ localStorage.setItem(RK, c.checked?'1':'0'); }catch(e){}
+    });
+  }
+
+  /* الخيار في الإعدادات */
+  function settingsRow(){
+    var card=$('sbCard');
+    if(!card || $('v87set')) return;
+    css();
+    var d=document.createElement('div');
+    d.className='v87row'; d.id='v87set';
+    d.innerHTML='<span>فتح البرنامج من غير باسورد على الجهاز ده</span><input type="checkbox" id="v87setc" style="width:18px;height:18px;margin:0">';
+    card.appendChild(d);
+    var c=$('v87setc');
+    c.checked=on();
+    c.addEventListener('change',function(){
+      try{ localStorage.setItem(RK, c.checked?'1':'0'); }catch(e){}
+      if(!c.checked) alert('تمام — البرنامج هيطلب الباسورد في المرة الجاية.');
+    });
+  }
+
+  /* لو المستخدم اختار الفتح التلقائي، الباسورد بيتسأل مرة واحدة بس على الجهاز */
+  function maybeAuto(){
+    if(!on()) return;
+    var a=null; try{ a=JSON.parse(localStorage.getItem('googl_auth_v1')||'null'); }catch(e){}
+    if(!a) return;
+    try{ sessionStorage.setItem('googl_in','1'); }catch(e){}
+    var l=$('lock'); if(l) l.style.display='none';
+  }
+
+  function boot(){
+    lockOpt();
+    maybeAuto();
+  }
+
+  var g=window.go;
+  if(typeof g==='function'){
+    window.go=function(){ var r=g.apply(this,arguments); try{ lockOpt(); settingsRow(); }catch(e){} return r; };
+  }
+  if(document.readyState!=='loading') setTimeout(boot,150);
+  else document.addEventListener('DOMContentLoaded',function(){ setTimeout(boot,150); });
+  /* الإعدادات بتترسم بعدين، فنجرب كام مرة بس في أول ثانيتين */
+  var n=0, iv=setInterval(function(){ settingsRow(); lockOpt(); if(++n>6) clearInterval(iv); },350);
+  window.v87={on:on};
 })();
 
 </script>
